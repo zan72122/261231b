@@ -7,11 +7,11 @@
    * - 見えている外の世界とトンネル内部で完全に同じスカラー速度 v で進行する幾何学経路
    * - 4段階のトンネル構造発展（0: まっすぐ → 1: 曲がり → 2: 出口2つ → 3: 曲がり＋出口2つ）
    * - 入力座標 (x, y, z) を条件分岐式で直接評価し、排他的な3種類以上の到達状態へ分岐
-   * - 要素A(金の輪/星) → 要素B(出口の光予告・出現判定器) → 要素C(ガラス瓶・出口飾り・次星加速・山変形) の多段状態伝播
+   * - 要素A(金の輪/星) → 要素B(出口の光予告・山腹明かり取り灯・出現判定器) → 要素C(ガラス瓶・出口飾り・次星加速・山変形) の多段状態伝播
    */
 
-  const STAND_POS = { x: -5.0, y: 1.45, z: 2.85 };
-  const JAR_MOUTH_POS = { x: 4.95, y: 2.62, z: 2.85 };
+  const STAND_POS = { x: -4.72, y: 0.92, z: 2.15 };
+  const JAR_MOUTH_POS = { x: 4.55, y: 1.76, z: 2.15 };
   const EXIT_SNAP_RADIUS = 2.25;
   const CAPTURE_RADIUS = 2.38;
   const STAND_DOCK_RADIUS = 1.65;
@@ -279,7 +279,7 @@
       this.totalOrnamentCount = 0;
       this.portalOrnaments = [0, 0];
 
-      // 要素A：金の輪（初期位置は左前の待機クッション台）
+      // 要素A：金の輪（初期位置は左前の控えめな二股木製クレードル架台）
       this.ring = {
         pos: cloneVec(STAND_POS),
         targetPos: cloneVec(STAND_POS),
@@ -356,6 +356,7 @@
         targetExitId,
         speed: this.starSpeed, // 外でもトンネル内でも完全に同一速度
         distanceTraveled: 0,
+        tunnelProgress: 0,
         pos: cloneVec(exitObj.approachPath.samples[0]),
         tangent: exitObj.approachPath.tangentAtDistance(0),
         visibleOutside: true,
@@ -430,9 +431,9 @@
       }
 
       // 操作に応じて透視カメラの視点オフセットが実際に3D移動し、遠近視差が変化する
-      this.cameraFocus.offsetX = Math.max(-2.6, Math.min(2.6, this.ring.targetPos.x * 0.42));
-      this.cameraFocus.offsetY = Math.max(-0.5, Math.min(1.1, (this.ring.targetPos.y - 1.8) * 0.35));
-      this.cameraFocus.offsetZ = (this.ring.mode === 'AMBUSH_LOCKED') ? -0.85 : 0.0;
+      this.cameraFocus.offsetX = Math.max(-2.4, Math.min(2.4, this.ring.targetPos.x * 0.38));
+      this.cameraFocus.offsetY = Math.max(-0.45, Math.min(1.0, (this.ring.targetPos.y - 1.75) * 0.32));
+      this.cameraFocus.offsetZ = (this.ring.mode === 'AMBUSH_LOCKED') ? -0.75 : 0.0;
 
       return this.ring.mode;
     }
@@ -475,6 +476,7 @@
 
       if (s.phase === 'APPROACHING_OUTSIDE') {
         s.visibleOutside = true;
+        s.tunnelProgress = 0;
         s.distanceTraveled += s.speed * safeDt;
         const approachLen = activeExit.approachPath.totalLength;
         if (s.distanceTraveled < approachLen) {
@@ -483,8 +485,10 @@
         } else {
           // 余剰距離をそのままトンネル内部へ持ち越し、速度を一瞬も変えずに進入する
           const carryOver = s.distanceTraveled - approachLen;
+          const tunnelLen = Math.max(0.001, activeExit.tunnelPath.totalLength);
           s.phase = 'INSIDE_TUNNEL';
           s.distanceTraveled = carryOver;
+          s.tunnelProgress = Math.max(0, Math.min(1, carryOver / tunnelLen));
           s.visibleOutside = false;
           s.lastTickStep = -1;
           s.pos = activeExit.tunnelPath.pointAtDistance(carryOver);
@@ -499,6 +503,7 @@
         s.distanceTraveled += s.speed * safeDt;
         const tunnelLen = activeExit.tunnelPath.totalLength;
         const remaining = tunnelLen - s.distanceTraveled;
+        s.tunnelProgress = Math.max(0, Math.min(1, s.distanceTraveled / Math.max(0.001, tunnelLen)));
 
         // トンネル内の等速リズム音ステップ
         const tickStep = Math.floor(s.distanceTraveled / 1.35);
@@ -510,7 +515,7 @@
         }
 
         // 【状態伝播 第1段】要素S(星)の残り距離を参照して要素B(出口門)の「光の予告」状態を発火
-        const premonitionLeadDist = Math.min(tunnelLen * 0.78, Math.max(2.35, s.speed * 0.62));
+        const premonitionLeadDist = Math.min(tunnelLen * 0.86, Math.max(2.85, s.speed * 0.74));
         if (remaining <= premonitionLeadDist && remaining > 0) {
           if (!activeExit.premonitionActive) {
             activeExit.premonitionActive = true;
@@ -518,7 +523,7 @@
               this.callbacks.onExitPremonition(activeExit.id);
             }
           }
-          activeExit.premonitionIntensity = Math.min(1, 1 - (remaining / premonitionLeadDist) * 0.65);
+          activeExit.premonitionIntensity = Math.min(1, 1 - (remaining / premonitionLeadDist) * 0.68);
         }
 
         if (s.distanceTraveled < tunnelLen) {
@@ -527,6 +532,7 @@
         } else {
           // 星が出口に到達！要素A(金の輪)の状態・座標を条件式で直接評価して3つの排他的状態へ分岐
           s.pos = cloneVec(activeExit.pos);
+          s.tunnelProgress = 0;
           s.visibleOutside = true;
           activeExit.premonitionActive = false;
           activeExit.premonitionIntensity = 0;
@@ -535,6 +541,7 @@
       } else if (s.phase === 'MAGNET_ABSORBING') {
         // 【連鎖：輪への吸着】金の輪の中心へ磁石のように吸い寄せられる
         s.visibleOutside = true;
+        s.tunnelProgress = 0;
         s.phaseTimer += safeDt;
         const t = Math.min(1, s.phaseTimer / s.phaseDuration);
         const ease = 1 - Math.pow(1 - t, 3);
@@ -548,12 +555,13 @@
           s.arcEndPos = cloneVec(JAR_MOUTH_POS);
           s.arcMidPos = vec3(
             (s.arcStartPos.x + JAR_MOUTH_POS.x) * 0.5,
-            Math.max(s.arcStartPos.y, JAR_MOUTH_POS.y) + 2.35,
-            (s.arcStartPos.z + JAR_MOUTH_POS.z) * 0.5 + 0.45
+            Math.max(s.arcStartPos.y, JAR_MOUTH_POS.y) + 2.25,
+            (s.arcStartPos.z + JAR_MOUTH_POS.z) * 0.5 + 0.42
           );
         }
       } else if (s.phase === 'FLYING_TO_JAR') {
         s.visibleOutside = true;
+        s.tunnelProgress = 0;
         s.phaseTimer += safeDt;
         const t = Math.min(1, s.phaseTimer / s.phaseDuration);
         // 2次ベジェ放物線でガラス瓶の口へ吸い込まれる
@@ -569,6 +577,7 @@
       } else if (s.phase === 'RECIRCULATING' || s.phase === 'STANDBY_FLYBY_LOOP') {
         // 外しても星は消えずに山の上をコミカルに周回して次の出口へ向かう入口へ戻る
         s.visibleOutside = true;
+        s.tunnelProgress = 0;
         s.phaseTimer += safeDt;
         const t = Math.min(1, s.phaseTimer / s.phaseDuration);
         const inv = 1 - t;
@@ -586,6 +595,7 @@
           s.targetExitId = nextExitId;
           s.phase = 'INSIDE_TUNNEL';
           s.distanceTraveled = 0;
+          s.tunnelProgress = 0;
           s.visibleOutside = false;
           s.lastTickStep = -1;
           s.recirculateCount += 1;
@@ -644,9 +654,9 @@
       const sideSign = activeExit.pos.x >= 0 ? 1 : -1;
       const startPos = cloneVec(activeExit.pos);
       const midPos = vec3(
-        activeExit.pos.x + sideSign * 2.8,
-        4.75,
-        (activeExit.pos.z + entryPos.z) * 0.5 + 1.4
+        activeExit.pos.x + sideSign * 3.1,
+        5.85,
+        (activeExit.pos.z + entryPos.z) * 0.5 + 1.55
       );
       const approxArcLen = dist3(startPos, midPos) + dist3(midPos, entryPos);
       this.star.phase = phaseName;
@@ -665,12 +675,12 @@
       this.caughtStarCount += 1;
       this.totalOrnamentCount += 1;
 
-      // 1. ガラス瓶の内部積層座標を決定（物理的に下から螺旋状に積み上がる）
+      // 1. ガラス瓶（最大胴半径0.51m・高さ1.18m）の内部積層座標を決定
       const layerIdx = Math.floor((this.caughtStarCount - 1) / 4);
       const slotInLayer = (this.caughtStarCount - 1) % 4;
       const angle = slotInLayer * (Math.PI * 0.5) + layerIdx * 0.65;
-      const radial = (this.caughtStarCount === 1) ? 0.0 : 0.28 + (slotInLayer % 2) * 0.12;
-      const localY = Math.min(1.62, 0.22 + layerIdx * 0.24 + (slotInLayer * 0.04));
+      const radial = (this.caughtStarCount === 1) ? 0.0 : 0.16 + (slotInLayer % 2) * 0.075;
+      const localY = Math.min(0.96, 0.14 + layerIdx * 0.145 + (slotInLayer * 0.025));
       this.jarStars.push({
         index: this.caughtStarCount - 1,
         localOffset: vec3(Math.cos(angle) * radial, localY, Math.sin(angle) * radial),
@@ -745,6 +755,7 @@
         ringPos: cloneVec(this.ring.pos),
         starPhase: this.star.phase,
         starTargetExitId: this.star.targetExitId,
+        starTunnelProgress: this.star.tunnelProgress || 0,
         starPos: cloneVec(this.star.pos),
         recirculateInterceptAvailable: this.star.phase === 'RECIRCULATING'
       };
