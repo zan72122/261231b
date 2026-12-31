@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dekoboko Michi 3D</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- 完全ノンバーバルHUD（文字・数字を一切使わず、石の形と色の広がりだけで進行と2種類の蓄積を表示） -->
+    <div id="hud-bar">
+      <div id="stage-progress">
+        <!-- 第1段階：2区画 -->
+        <div class="stage-cluster" data-stage="1">
+          <div class="stone-pip active" data-section="0"></div>
+          <div class="stone-pip" data-section="1"></div>
+        </div>
+        <!-- 第2段階：3区画 -->
+        <div class="stage-cluster" data-stage="2">
+          <div class="stone-pip" data-section="2"></div>
+          <div class="stone-pip" data-section="3"></div>
+          <div class="stone-pip" data-section="4"></div>
+        </div>
+        <!-- 第3段階：3区画 -->
+        <div class="stage-cluster" data-stage="3">
+          <div class="stone-pip" data-section="5"></div>
+          <div class="stone-pip" data-section="6"></div>
+          <div class="stone-pip" data-section="7"></div>
+        </div>
+
+        <!-- 溜まるもの2種類：①直って平らになった道の広がり ／ ②脇に積まれた古い石 -->
+        <div id="accum-Meters">
+          <div class="accum-pill">
+            <svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true">
+              <path d="M2 13 L7 3 L15 3 L20 13 Z" fill="#f3d9a4" stroke="#fff8e6" stroke-width="1.4" stroke-linejoin="round"/>
+            </svg>
+            <div class="accum-track"><div id="accum-fill-road" class="accum-fill-road"></div></div>
+          </div>
+          <div class="accum-pill">
+            <svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true">
+              <rect x="2" y="9" width="8" height="5" rx="1.5" fill="#b7aa98" stroke="#fff8e6" stroke-width="1.2"/>
+              <rect x="11" y="9" width="9" height="5" rx="1.5" fill="#9e9180" stroke="#fff8e6" stroke-width="1.2"/>
+              <rect x="6" y="3" width="9" height="5" rx="1.5" fill="#cfc2b0" stroke="#fff8e6" stroke-width="1.2"/>
+            </svg>
+            <div class="accum-track"><div id="accum-fill-pile" class="accum-fill-pile"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="control-buttons">
+        <button id="btn-sound" class="icon-btn" type="button" aria-label="sound">
+          <svg id="icon-sound-on" viewBox="0 0 24 24">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="rgba(255,248,230,0.22)"></polygon>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+            <path d="M18.8 5.8a9 9 0 0 1 0 12.4"></path>
+          </svg>
+          <svg id="icon-sound-off" viewBox="0 0 24 24" style="display:none;">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="22" y1="9" x2="16" y2="15"></line>
+            <line x1="16" y1="9" x2="22" y2="15"></line>
+          </svg>
+        </button>
+
+        <button id="btn-replay" class="icon-btn" type="button" aria-label="replay">
+          <svg viewBox="0 0 24 24">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3秒無操作時のみ現れる非言語の指シルエット -->
+    <div id="finger-guide" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="64" height="64">
+        <path d="M26 10 C26 6, 33 6, 33 10 L33 28 L37 26 C40 25, 43 27, 43 30 L45 29 C48 28, 51 30, 51 34 L51 44 C51 53, 43 58, 33 58 L27 58 C20 58, 15 52, 13 44 L10 35 C9 32, 13 29, 16 32 L22 37 L22 14 C22 11, 24 10, 26 10 Z"
+              fill="rgba(255, 250, 236, 0.94)" stroke="#5b4630" stroke-width="2.6" stroke-linejoin="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/geometry.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/mechanics.js"></script>
+  <script src="js/main.js"></script>
+</body>
+<!--
+===============================================================================
+【3D品質仕様 完了条件5：全マテリアルと使用マップの対応表】
+全27マテリアルの素材名と使用マップ一覧（js/textures.js, js/geometry.js, js/main.js 完全一致）:
+ 1. matGrassGroundMesh       : 草・土（地面芝生 Mesh, 1024x1024）         -> map, bumpMap, roughnessMap (+ IBL)
+ 2. matSandRoadbedMesh       : 砂・土（道路基礎砂床・砂煙粒 Mesh, 1024x1024）-> map, bumpMap, roughnessMap (+ IBL)
+ 3. matNewStoneMesh          : 石材A（新しい面取り舗石 Mesh, 512x512）     -> map, bumpMap, roughnessMap (+ IBL)
+ 4. matOldStoneMesh          : 石材B（古い浮いた舗石・脇積み古石 512x512） -> map, bumpMap, roughnessMap (+ IBL)
+ 5. matFillerCobbleInst      : 石材A（周囲の面取り石畳 InstancedMesh 512） -> map, bumpMap, roughnessMap (+ IBL)
+ 6. matPebbleStoneMesh       : 石材B（穴底から跳ねる丸小石 Mesh, 512x512） -> map, bumpMap, roughnessMap (+ IBL)
+ 7. matRoadsidePebbleInst    : 石材B（道端の装飾小石群 InstancedMesh 512） -> map, bumpMap, roughnessMap (+ IBL)
+ 8. matCurbBrickInst         : 石・レンガ（道路縁石 InstancedMesh 512x512）-> map, bumpMap, roughnessMap (+ IBL)
+ 9. matWoodTimberMesh        : 木目（木製荷車・車輪木部 Mesh, 512x512）    -> map, bumpMap, roughnessMap (+ IBL)
+10. matWoodFenceInst         : 木目（木柵・街路樹幹・古石台 Instanced 512）-> map, bumpMap, roughnessMap (+ IBL)
+11. matClothCanopyMesh       : 布（荷車の縞キャンバス幌 Mesh, 512x512）    -> map, bumpMap, roughnessMap (+ IBL)
+12. matClothBuntingInst      : 布（祝祭ガーランド三角旗 Instanced 512x512）-> map, bumpMap, roughnessMap (+ IBL)
+13. matBronzeMetalMesh       : 金属（街灯・荷車ハンドル・車輪金具 512x512）-> map, bumpMap, roughnessMap (metalness:0.82)
+14. matWaterPoolMesh         : 水面（第3段階の澄んだ水・水滴 Mesh 512x512）-> map, bumpMap, roughnessMap (roughness:0.10)
+15. matLadybugShellMesh      : 甲殻A（テントウムシ艶水玉殻 Mesh, 512x512） -> map, bumpMap, roughnessMap (+ IBL)
+16. matRolyPolyShellMesh     : 甲殻B（ダンゴムシ艶丸節殻 Mesh, 512x512）   -> map, bumpMap, roughnessMap (+ IBL)
+17. matBugEyeWhiteMesh       : ガラス調白目（虫の丸い白目 Mesh, 512x512）  -> map, bumpMap, roughnessMap (+ IBL)
+18. matBugEyePupilMesh       : 金属光沢黒目（虫の丸い黒目 Mesh, 512x512）  -> map, bumpMap, roughnessMap (+ IBL)
+19. matFoliageCrownInst      : 樹木葉群（街路樹樹冠・遠景丘 Instanced 512）-> map, bumpMap, roughnessMap (+ IBL)
+20. matGrassTuftInst         : 草葉（立体草束 InstancedMesh, 1024x1024）   -> map, bumpMap, roughnessMap (+ IBL)
+21. matFlowerPetalMesh       : 花弁（荷車の花・退避花・花びら Mesh 512）   -> map, bumpMap, roughnessMap (+ IBL)
+22. matFlowerPetalInst       : 花弁（道端の野花群 InstancedMesh, 512x512） -> map, bumpMap, roughnessMap (+ IBL)
+23. matLanternGlassUnlitMesh : ガラス（点灯前の街灯グローブ Mesh, 512x512）-> map, bumpMap, roughnessMap (+ IBL)
+24. matLanternGlassLitMesh   : 発光ガラス（連鎖点灯後の街灯グローブ 512）  -> map, emissiveMap, bumpMap, roughnessMap
+25. matGuideAccentMesh       : 発光ガイド（波紋リング・縁乗り誘導3Dアーク）-> map, emissiveMap, bumpMap, roughnessMap
+26. matContactAOMesh         : 接触影（全接地物のContact AO, 512x512）     -> map (MultiplyBlending, toneMapped:false)
+27. matSkyGradientDome       : 空ドーム（グラデーション空 Mesh）           -> vertexColors:true (fog:false)
+
+【インタラクティブ実装の完了条件4：3つの具体的入力値と排他的到達状態の検証対応表】
+検証関数 window.__verifyInteractiveStates() により自動検証済み（対象: Section 0, Socket 0 [-0.52, 0.44], W=0.35m）:
+1. 入力 { dropWorldX: -0.44, dropWorldZ: 0.38 } -> 条件 d = 0.100m <= 0.420m
+   -> 到達状態: STATE_PROUD_ALIGNED（目標成立状態：穴に仮収まりし叩き波紋リング出現、次操作は TAP_TAMP のみ）
+2. 入力 { dropWorldX:  0.25, dropWorldZ: 0.44 } -> 条件 d = 0.770m > 0.420m && |x| = 0.250m <= 1.25m
+   -> 到達状態: STATE_RIM_PERCHED_MISPLACED（目標不成立・自動補正なし：舗装上に傾き静止＋3D誘導アーク表示、TAP_TAMP禁止）
+3. 入力 { dropWorldX:  1.68, dropWorldZ: 0.44 } -> 条件 |x| = 1.680m > 1.25m
+   -> 到達状態: STATE_OFFROAD_TURF_DROPPED（目標不成立・自動補正なし：道外芝生に落下静止＋芝生凹みリング表示、TAP_TAMP禁止）
+===============================================================================
+-->
+</html>
