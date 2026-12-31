@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>★</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="app-root">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 非言語・非数値の段階インジケータ（文字・数字ゼロ、4つの光粒ドットのみ） -->
+    <div id="stage-pips">
+      <span class="stage-pip is-active"></span>
+      <span class="stage-pip"></span>
+      <span class="stage-pip"></span>
+      <span class="stage-pip"></span>
+    </div>
+
+    <!-- 文字・数字を一切使わない純図形アイコンボタン（音量切替・最初から遊ぶ） -->
+    <div id="hud-icons">
+      <button id="btn-sound" class="icon-btn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path class="sound-waves" d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+          <path class="sound-waves" d="M18.8 5.8a9 9 0 0 1 0 12.4"></path>
+          <line class="sound-mute-slash" x1="22" y1="9" x2="16" y2="15"></line>
+          <line class="sound-mute-slash" x1="16" y1="9" x2="22" y2="15"></line>
+        </svg>
+      </button>
+      <button id="btn-reset" class="icon-btn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7"></path>
+          <polyline points="3 4 3 9 8 9"></polyline>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ローカル同梱 Three.js r128（オフライン・GitHub Pages 両対応、万一の欠落時は CDN フォールバック） -->
+  <script src="./vendor/three.min.js"></script>
+  <script>
+    if (!window.THREE) {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');
+    }
+  </script>
+  <script src="./js/textures.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/simulation.js"></script>
+  <script src="./js/world.js"></script>
+  <script src="./js/main.js"></script>
+
+  <!--
+  =============================================================================
+  【3D品質仕様 完了条件5：全マテリアルの素材名と使用マップ対応表】
+  - 01 skyDomeMat           : 夜空グラデーション 1024x512     | map(skyGradient)
+  - 02 moonSurfaceMat       : 立体月面 512x512                | map(starCrystal), roughnessMap, emissive
+  - 03 groundGrassEarthMat  : 広場・谷の草土苔地面 1024x1024  | map, bumpMap, roughnessMap (grassEarth)
+  - 04 mountainRockMat      : 山肌・遠景山並み自然岩 512x512  | map, bumpMap, roughnessMap (mountainRock)
+  - 05 mountainMossCapMat   : 山頂・トンネル背骨草苔 1024x1024| map, bumpMap, roughnessMap (grassEarth)
+  - 06 portalStoneMasonryMat: トンネル石造門切り石 512x512    | map, bumpMap, roughnessMap (stoneMasonry)
+  - 07 tunnelBoreLiningMat  : 坑道内壁・光予告発光 512x512    | map, bumpMap, roughnessMap (stoneMasonry), emissive
+  - 08 timberWoodMat        : 飾り机・待機台・梁・柱木目 512^2| map, bumpMap, roughnessMap (woodGrain)
+  - 09 wovenClothMat        : 金糸刺繍入り綾織クロス・枕 512^2| map, bumpMap, roughnessMap (wovenCloth)
+  - 10 hammeredGoldMat      : 金の輪・出口の金の輪飾り 512^2  | map, bumpMap, roughnessMap (goldMetal), envMap
+  - 11 wroughtIronMat       : ランタン鍛鉄傘 512x512          | map, bumpMap, roughnessMap (goldMetal), envMap
+  - 12 streamWaterMat       : 山麓の夜の小川水面 512x512      | map, bumpMap, roughnessMap (waterRipple), envMap
+  - 13 starCrystalMat       : 主役3D星・瓶内蓄積星・宝珠 512^2| map, bumpMap, roughnessMap (starCrystal), emissive, envMap
+  - 14 starEyeGlossMat      : 星のつぶらな黒琥珀瞳 512x512    | map, roughnessMap (starCrystal)
+  - 15 glassJarMat          : 捕まえた星がたまるガラス瓶 512^2| map, bumpMap, roughnessMap (starCrystal), envMap
+  - 16 warmLanternGlassMat  : ランタンホヤ・光予告核・オーラ  | map, roughnessMap (starCrystal), emissive
+  - 17 contactAOMat         : 接地部の接触影AOパッド 256x256  | map (contactAO, MultiplyBlending)
+  - 18 instFoliageMat       : InstancedMesh 針葉樹の葉 512^2  | map, bumpMap, roughnessMap (foliageNeedle)
+  - 19 instTrunkMat         : InstancedMesh 樹木の幹 512x512  | map, bumpMap, roughnessMap (woodGrain)
+  - 20 instBoulderMat       : InstancedMesh 苔岩・川石 512^2  | map, bumpMap, roughnessMap (mountainRock)
+  - 21 instGrassTuftMat     : InstancedMesh 野草束 1024x1024  | map, bumpMap, roughnessMap (grassEarth)
+  - 22 instSkyStarMat       : InstancedMesh 遠景立体星 512^2  | map, roughnessMap (starCrystal), emissive
+
+  【インタラクティブ実装 完了条件4：3つの具体的入力値と到達状態ID・構造変化の対応関係】
+  （window.__verifyInteractiveStates() で自動検証可能／第3段階 DUAL_EXIT_TUNNEL・左出口目標時）
+  1. input = { x: -5.00, y: 1.45, z: 2.85 }（最小側／待機台放置）
+     条件式: dist2XY(input, nearestExit) > 2.25 && dist2XY(input, STAND_POS) <= 1.65 → ring.isArmed === false
+     到達状態ID: STATE_MISS_UNPLACED_STANDBY（未配置素通り周回：瓶0個・飾り0個・待機台誘いハロー点灯・星は消えず周回）
+  2. input = { x: -2.50, y: 1.70, z: 1.96 }（目標の左出口スナップ範囲）
+     条件式: ring.isArmed === true && dist3(ring.pos, activeExit.ambushPos) <= 2.38
+     到達状態ID: STATE_CAPTURE_SUCCESS（キャッチ成功：輪へ吸着→ガラス瓶に3D星+1積層→左出口アーチに金の輪飾り+1新設→次星速度が単調増加）
+  3. input = { x: +2.55, y: 1.70, z: 1.96 }（逆方向の右出口スナップ範囲）
+     条件式: ring.isArmed === true && dist3(ring.pos, activeExit.ambushPos) > 2.38
+     到達状態ID: STATE_MISS_WRONG_EXIT（自動補正なし別出口空振り：瓶・飾り増加なし・出口ポヨン輪＆輪の空振り揺れ発生・星は消えず RECIRCULATING 周回し次の出口での迎撃操作が可能）
+  =============================================================================
+  -->
+</body>
+</html>
