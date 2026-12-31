@@ -53,29 +53,33 @@
 
   <!--
   =============================================================================
-  【3D品質仕様 完了条件5：全マテリアルの素材名と使用マップ対応表】
-  - 01 skyDomeMat           : 夜空グラデーション 1024x512     | map(skyGradient)
-  - 02 moonSurfaceMat       : 立体月面 512x512                | map(starCrystal), roughnessMap, emissive
-  - 03 groundGrassEarthMat  : 広場・谷の草土苔地面 1024x1024  | map, bumpMap, roughnessMap (grassEarth)
-  - 04 mountainRockMat      : 山肌・遠景山並み自然岩 512x512  | map, bumpMap, roughnessMap (mountainRock)
-  - 05 mountainMossCapMat   : 山頂・トンネル背骨草苔 1024x1024| map, bumpMap, roughnessMap (grassEarth)
-  - 06 portalStoneMasonryMat: トンネル石造門切り石 512x512    | map, bumpMap, roughnessMap (stoneMasonry)
-  - 07 tunnelBoreLiningMat  : 坑道内壁・光予告発光 512x512    | map, bumpMap, roughnessMap (stoneMasonry), emissive
-  - 08 timberWoodMat        : 飾り机・待機台・梁・柱木目 512^2| map, bumpMap, roughnessMap (woodGrain)
-  - 09 wovenClothMat        : 金糸刺繍入り綾織クロス・枕 512^2| map, bumpMap, roughnessMap (wovenCloth)
-  - 10 hammeredGoldMat      : 金の輪・出口の金の輪飾り 512^2  | map, bumpMap, roughnessMap (goldMetal), envMap
-  - 11 wroughtIronMat       : ランタン鍛鉄傘 512x512          | map, bumpMap, roughnessMap (goldMetal), envMap
-  - 12 streamWaterMat       : 山麓の夜の小川水面 512x512      | map, bumpMap, roughnessMap (waterRipple), envMap
-  - 13 starCrystalMat       : 主役3D星・瓶内蓄積星・宝珠 512^2| map, bumpMap, roughnessMap (starCrystal), emissive, envMap
-  - 14 starEyeGlossMat      : 星のつぶらな黒琥珀瞳 512x512    | map, roughnessMap (starCrystal)
-  - 15 glassJarMat          : 捕まえた星がたまるガラス瓶 512^2| map, bumpMap, roughnessMap (starCrystal), envMap
-  - 16 warmLanternGlassMat  : ランタンホヤ・光予告核・オーラ  | map, roughnessMap (starCrystal), emissive
-  - 17 contactAOMat         : 接地部の接触影AOパッド 256x256  | map (contactAO, MultiplyBlending)
-  - 18 instFoliageMat       : InstancedMesh 針葉樹の葉 512^2  | map, bumpMap, roughnessMap (foliageNeedle)
-  - 19 instTrunkMat         : InstancedMesh 樹木の幹 512x512  | map, bumpMap, roughnessMap (woodGrain)
-  - 20 instBoulderMat       : InstancedMesh 苔岩・川石 512^2  | map, bumpMap, roughnessMap (mountainRock)
-  - 21 instGrassTuftMat     : InstancedMesh 野草束 1024x1024  | map, bumpMap, roughnessMap (grassEarth)
-  - 22 instSkyStarMat       : InstancedMesh 遠景立体星 512^2  | map, roughnessMap (starCrystal), emissive
+  【3D品質仕様 完了条件5：全マテリアルの素材名と使用マップ対応表（1対1同期）】
+  - 01 skyDomeMat           : 夜空天球・天の川星雲 1024x512  | map (skyGradient)
+  - 02 moonSurfaceMat       : 立体三日月 512x512             | map, normalMap, roughnessMap (moonSurface), emissive
+  - 03 groundGrassEarthMat  : 高密度起伏広場・川床 1024x1024 | map, normalMap, roughnessMap (grassEarth), vertexColors
+  - 04 mountainRockMat      : 主役地層岩山・遠景山脈 1024^2  | map, normalMap, roughnessMap (mountainRock), vertexColors
+  - 05 naturalStonePropMat  : 飛び石・太鼓橋・礎石 1024x1024 | map, normalMap, roughnessMap (mountainRock)
+  - 06 portalStoneMasonryMat: 石門・迫石・翼壁・高架橋 512^2 | map, normalMap, roughnessMap (stoneMasonry)
+  - 07 tunnelBoreLiningMat  : 開坑道内壁・石畳床 512x512     | map, normalMap, roughnessMap (stoneMasonry), emissive
+  - 08 timberWoodMat        : 二股架台・丸太卓・梁・柱 512^2 | map, normalMap, roughnessMap (woodGrain)
+  - 09 wovenClothMat        : 夜色藍鉄ウール綾織＆茜縁 512^2 | map, normalMap, roughnessMap (wovenCloth)
+  - 10 hammeredGoldMat      : 金の輪・出口輪飾り・口金 512^2 | map, normalMap, roughnessMap (goldMetal), envMap
+  - 11 wroughtIronMat       : 街灯傘・腕木・壁灯・鉄帯 512^2 | map, normalMap, roughnessMap (forgedIron), envMap
+  - 12 streamWaterMat       : 蛇行渓流クリアコート水面 512^2 | map, normalMap, roughnessMap (waterRipple), envMap, vertexColors
+  - 13 starCrystalMat       : 主役3D星・瓶内星・宝珠 512x512 | map, normalMap, roughnessMap (starCrystal), clearcoat, envMap
+  - 14 starEyeGlossMat      : 星の黒曜ガラス瞳               | clearcoat(1.0), envMap ＋ 立体白キャッチライト球
+  - 15 glassJarMat / Inner  : 吹きガラス星瓶二重シェル 512^2 | map, normalMap, roughnessMap (blownGlass), transmission, envMap
+  - 16 warmLanternGlassMat  : 街灯ホヤ・通気灯窓・常夜灯     | map, roughnessMap (blownGlass), emissive
+  - 17 volumetricSpillMat   : 出口光束コーン・床照り返し・霧 | map (volumetricSpill 128x256 / softMist 256x128)
+  - 18 contactAOMat         : 地形追従接触影・動的影 256x256 | map (contactAO, MultiplyBlending)
+  - 19 instTrunkMat         : InstancedMesh 樹種A/B幹 512^2  | map, normalMap, roughnessMap (treeBark), instanceColor
+  - 20 instFoliageSpruceMat : 樹種A トウヒ多段垂れ枝 512x512 | map, normalMap, roughnessMap (foliageCanopy), instanceColor
+  - 21 instFoliageCanopyMat : 樹種B樹冠・樹種Cシダ低木 512^2 | map, normalMap, roughnessMap (foliageCanopy), instanceColor
+  - 22 instBoulderMat       : 3種非対称川石・苔岩 1024x1024  | map, normalMap, roughnessMap (mountainRock), instanceColor
+  - 23 instGrassTuftMat     : 曲線6枚葉野草束 1024x1024      | map, normalMap, roughnessMap (grassEarth), instanceColor
+  - 24 instSkyStarMat       : 色温度別遠景3D星 512x512       | map, roughnessMap (starCrystal), emissive, instanceColor
+  - 25 instStarCrystalMat   : 瓶内積層星・軌跡・祝祭星粒子群 | map, normalMap, roughnessMap (starCrystal), clearcoat, envMap
+  - 26 instGoldOrnamentMat  : 出口アーチの金の輪飾り群 512^2 | map, normalMap, roughnessMap (goldMetal), envMap
 
   【インタラクティブ実装 完了条件4：3つの具体的入力値と到達状態ID・構造変化の対応関係】
   （window.__verifyInteractiveStates() で自動検証可能／第3段階 DUAL_EXIT_TUNNEL・左出口目標時）
