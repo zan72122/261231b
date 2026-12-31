@@ -28,46 +28,72 @@
 </html>
 <!--
 ================================================================================
-【1. 全マテリアル・使用マップ対応表（全38マテリアル完全網羅）】
+【1. 全マテリアル・使用マップ対応表（全64マテリアル完全網羅）】
 ================================================================================
-01. corridorFloorWood        : 校舎廊下の木目フローリング床 (1024×1024) | map, normalMap, roughnessMap, envMap
-02. waxedFloorStrip          : 滑りやすいツヤ床のワックス木目帯 (1024×1024) | map, normalMap, roughnessMap, envMap
-03. cedarDoorWood            : 単位の門（引き戸・門枠・敷居・ほうき柄）の杉木目 (512×512) | map, normalMap, roughnessMap, envMap
-04. cedarDoorClosedWood      : 第10門（大講堂大扉）の濃色深杉木目 (512×512) | map, normalMap, roughnessMap, envMap
-05. cedarBeamInstanced       : 廊下の構造柱・天井梁・窓マリオン・樹木幹 [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
-06. wainscotWoodInstanced    : 廊下の左右腰壁羽目板の檜木目 [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
-07. plasterWall              : 校舎廊下の漆喰上壁・天井モルタル面 (512×512) | map, bumpMap, roughnessMap, envMap
-08. courtyardStone           : 中庭の石畳・池の縁石アプローチ (512×512) | map, normalMap, roughnessMap, envMap
-09. terracottaStoneInstanced : 廊下観葉植物の素焼き鉢・中庭飛び石 [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
-10. courtyardTurf            : 中庭の芝生・草地 (512×512) | map, bumpMap, roughnessMap, envMap
-11. foliageLeafInstanced     : 中庭の樹木樹冠・廊下観葉植物の葉 [InstancedMesh専用] (512×512) | map, bumpMap, roughnessMap, envMap
-12. courtyardPondWater       : 中庭の池の水面（UV波紋アニメーション） (512×512) | map, normalMap, roughnessMap, envMap
-13. studentNavyUniform       : 学生の紺色制服（綾織りウール布地） (512×512) | map, normalMap, roughnessMap, envMap
-14. whiteShirtFabric         : 学生・先生の白シャツ・上履き・くす玉白半球布地 (512×512) | map, normalMap, roughnessMap, envMap
-15. teacherTweedJacket       : 先生のツイードジャケット綾織り布地 (512×512) | map, normalMap, roughnessMap, envMap
-16. teacherSlateSlacks       : 先生のスラックス・濃灰スーツ綾織り布地 (512×512) | map, normalMap, roughnessMap, envMap
-17. crimsonAccentFabric      : 先生のネクタイ・くす玉紅殻・上履きつま先布地 (512×512) | map, normalMap, roughnessMap, envMap
-18. soilDustClump            : 制服の土ぼこり汚れ(8段階)・頭上ほこり玉3個・座敷ぼうき穂 (512×512) | map, bumpMap, roughnessMap, envMap
-19. dustSmokeInstanced       : 滑走砂煙・白風切り煙・金砂煙・ほこり花火粒子 [InstancedMesh専用] (512×512) | map, bumpMap, roughnessMap
-20. goldenCreditMetal        : 金色の単位オブジェ（角帽）・大きな金の角帽・真鍮取っ手 (512×512) | map, normalMap, roughnessMap, envMap
-21. brassHardwareInstanced   : 廊下壁面ブラケット照明の真鍮シェード金具 [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
-22. gymMatCanvas             : 突き当たりの5枚重ねふかふか体操マット帆布 (512×512) | map, normalMap, roughnessMap, envMap
-23. gymMatSideBand           : 体操マット持ち手側面帯・カバン背当て革素材 (512×512) | map, normalMap, roughnessMap, envMap
-24. transparentBackpackShell : 学生が背負う透明なカバンのクリアシェル (512×512) | map, roughnessMap, envMap
-25. doorFrostedGlass         : 単位の門（引き戸・欄間）の採光すりガラス (512×512) | map, roughnessMap, envMap
-26. studentSkin              : 学生の顔・手肌の有機サブサーフェス質感 (512×512) | map, bumpMap, roughnessMap, envMap
-27. teacherSkin              : 先生8人の顔・手肌の有機サブサーフェス質感 (512×512) | map, bumpMap, roughnessMap, envMap
-28. darkHair                 : 学生・先生の黒茶髪・眉・瞳・革靴素材 (512×512) | map, bumpMap, roughnessMap, envMap
-29. silverHair               : ベテラン先生の銀髪・口ひげ素材 (512×512) | map, bumpMap, roughnessMap, envMap
-30. eyeWhite                 : キャラクター白目・青ざめ汗粒ハイライト素材 (512×512) | map, roughnessMap, envMap
-31. rosyCheek                : 満面の笑顔のほっぺ・口内コーラルピンク素材 (512×512) | map, roughnessMap
-32. aimDropletGlow           : ドラッグ軌道ガイド玉・足元波紋リング・指ガイド発光素材 (512×512) | map, roughnessMap
-33. confettiInstanced        : くす玉が割れたときの立体紙吹雪パーティクル [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap
-34. contactShadowRadial      : キャラクター足元の丸型接触影(AO) (512×512) | map
-35. contactShadowRect        : 引き戸枠・壁巾木・体操マット接地部の角丸矩形接触影(AO) (512×512) | map
-36. skyDome                  : 窓外に広がる青空〜夕陽ホライズンの空グラデーションドーム (512×512) | map
-37. iblSunBounce             : PMREM環境マップ生成用・窓外日差しバウンス面 (512×512) | map
-38. iblWoodBounce            : PMREM環境マップ生成用・木目床バウンス面 (1024×1024) | map
+01. corridorFloorWood          : 校舎廊下の桜・楢細幅フローリング床 (1024×1024) | map, normalMap, roughnessMap, envMap
+02. waxedFloorStrip            : 滑りやすいワックス鏡面ツヤ床帯 (1024×1024) | map, normalMap, roughnessMap, envMap
+03. cedarBeamInstanced         : 廊下の構造柱・天井格梁・床見切り目地・戸袋柱枠の古材杉 [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
+04. wainscotWoodInstanced      : 廊下左右腰壁の縦羽目板・巾木・笠木窓台の檜木目 [InstancedMesh専用] (1024×1024) | map, normalMap, roughnessMap, envMap
+05. windowFrameInstanced       : 左壁木製連窓サッシ・方立・横中桟・鴨居桟の建具檜 [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
+06. cedarDoorWood              : 単位の門（第1〜9門の2枚連動引き戸・敷居・ほうき柄）の建具檜 (512×512) | map, normalMap, roughnessMap, envMap
+07. cedarDoorClosedWood        : 第10門（大講堂大扉）および終端講堂妻壁木組みの濃色古材杉 (512×512) | map, normalMap, roughnessMap, envMap
+08. classroomWoodInstanced     : 右壁の教室出入口引き戸・掃除用具ロッカー・備品棚・掲示板木枠 [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
+09. plasterWall                : 校舎廊下の右上壁・左下がり壁の漆喰モルタル壁 (1024×1024) | map, bumpMap, roughnessMap, envMap
+10. ceilingCofferDark          : 廊下折り上げ格天井の遮光暗部モルタル面 (1024×1024) | map, bumpMap, roughnessMap, envMap
+11. classroomInteriorDark      : 右壁教室引き戸・欄間内窓および向かい校舎窓奥の暗室遮光面 [InstancedMesh専用] (1024×1024) | map, roughnessMap, envMap
+12. windowClearGlass           : 左壁木製連窓の透明クリアコート反射ガラス [InstancedMesh専用] (512×512) | roughnessMap, envMap
+13. doorFrostedGlass           : 単位の門（連動引き戸・欄間・終端高窓）の縦モールすりガラス (512×512) | map, normalMap, roughnessMap, envMap
+14. transomGlassInstanced      : 右壁教室引き戸窓・欄間内窓の縦モールすりガラス [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
+15. lampMilkGlassInstanced     : 右壁ブラケット照明・天井ペンダント校舎灯の乳白ガラス発光球 [InstancedMesh専用] (512×512) | map, roughnessMap, envMap
+16. wallLampWashInstanced      : 右壁ブラケット照明周辺の暖色光だまり加算グロウ [InstancedMesh専用] (512×512) | map
+17. corkBoardInstanced         : 右壁掲示板の粒状コルク面 [InstancedMesh専用] (512×512) | map, bumpMap, roughnessMap, envMap
+18. posterPaperInstanced       : 掲示板にピン留めされた多色図画工作シート（無文字） [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
+19. brassHardwareInstanced     : 壁ブラケット照明アーム・天井灯金具・教室引手・掲示板丸ピンの真鍮 [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
+20. studentNavyUniform         : 主役学生の濃紺ウールサージ学ラン・ズボン (512×512) | map, normalMap, roughnessMap, envMap
+21. randoseruCrimsonLeather    : 主役の本革クラリーノ深紅ランドセル本体・かぶせ枠・S字肩ベルト (512×512) | map, normalMap, roughnessMap, envMap
+22. randoseruCreamPad          : ランドセル背当てクリームクッション革パッド (512×512) | map, normalMap, roughnessMap, envMap
+23. randoseruLiningDark        : ランドセル内部収納室の濃茶キルティング内張り (512×512) | map, normalMap, roughnessMap, envMap
+24. chromeHardware             : ランドセル錠前プレート・丸鋲・Dカン・肩ベルトバックル銀金具 (512×512) | map, normalMap, roughnessMap, envMap
+25. transparentBackpackShell   : ランドセル背面ショーケース透明クリアコートドーム窓 (512×512) | roughnessMap, envMap
+26. whiteShirtFabric           : 学生詰め襟カラー・上履き甲キャンバス・先生シャツ・くす玉白殻 (512×512) | map, normalMap, roughnessMap, envMap
+27. uwabakiRubberRed           : 学生上履きの赤つま先加硫ゴムバンパー (512×512) | map, normalMap, roughnessMap, envMap
+28. uwabakiSoleRubber          : 学生上履き外周ゴムソール縁＆先生8人の濃茶革靴 (512×512) | map, normalMap, roughnessMap, envMap
+29. teacherTweedJacket         : 先生のブラウンツイードジャケット（襟ラペル付き）布地 (512×512) | map, normalMap, roughnessMap, envMap
+30. teacherSlateSlacks         : 先生のスラックス・濃灰スーツジャケット布地 (512×512) | map, normalMap, roughnessMap, envMap
+31. crimsonAccentFabric        : 先生のネクタイ・くす玉紅殻・角帽房紐・ほうき綴じ紐布地 (512×512) | map, normalMap, roughnessMap, envMap
+32. goldenCreditMetal          : 金色の単位オブジェ（角帽）・大きな金の角帽・学ラン金ボタン・門真鍮引手 (512×512) | map, normalMap, roughnessMap, envMap
+33. soilDustClump              : 制服の土ぼこり汚れ(8段階)・頭上ほこり玉3個・座敷ぼうき穂 (512×512) | map, bumpMap, roughnessMap, envMap
+34. dustSmokeInstanced         : 滑走砂煙・白い風切り煙・金砂煙・ほこり花火パーティクル [InstancedMesh専用] (512×512) | map, bumpMap, roughnessMap
+35. sunbeamMoteInstanced       : 窓辺の日差し光条に舞う微細な空気浮遊塵パーティクル [InstancedMesh専用] (512×512) | map
+36. gymMatCanvas               : 突き当たりの5枚重ねふかふか体操マット生成り帆布 (512×512) | map, normalMap, roughnessMap, envMap
+37. gymMatSideBand             : 体操マット側面帯・4隅革当てコーナーパッチ・持ち手ベルト (512×512) | map, normalMap, roughnessMap, envMap
+38. studentSkin                : 主役学生の顔・耳・親指付き手肌の有機サブサーフェス質感 (512×512) | map, bumpMap, roughnessMap, envMap
+39. teacherSkin                : 先生8人の顔・親指付き手肌の有機サブサーフェス質感 (512×512) | map, bumpMap, roughnessMap, envMap
+40. darkHair                   : 主役後頭部の立体毛束8本・先生の黒茶髪・眉・瞳素材 (512×512) | map, bumpMap, roughnessMap, envMap
+41. silverHair                 : ベテラン先生の立体銀髪・口ひげ素材 (512×512) | map, bumpMap, roughnessMap, envMap
+42. eyeWhite                   : キャラクター白目・青ざめ汗粒ハイライト素材 (512×512) | map, roughnessMap, envMap
+43. rosyCheek                  : 満面の笑顔のほっぺ・口内コーラルピンク素材 (512×512) | map, roughnessMap
+44. aimDropletGlow             : ドラッグ軌道ガイド玉・足元波紋リング・指ガイド発光素材 (512×512) | map, roughnessMap
+45. confettiInstanced          : くす玉が割れたときの立体紙吹雪パーティクル [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap
+46. courtyardStone             : 窓外の校舎基礎犬走り・石畳側溝アプローチ (512×512) | map, normalMap, roughnessMap, envMap
+47. terracottaStoneInstanced   : 廊下備品棚の素焼き観葉植物鉢・花壇縁石 [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
+48. schoolyardSandGround       : 校庭の真砂土グラウンド微地形・踏み固めトラック土帯 (1024×1024) | map, bumpMap, roughnessMap, envMap
+49. courtyardTurf              : 校庭外周縁のクローバー草地帯 (512×512) | map, bumpMap, roughnessMap, envMap
+50. brickFlowerbedInstanced    : 校庭花壇18区画の赤茶焼きレンガ縁 [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
+51. treeBarkInstanced          : 校庭3樹種38本の縦割れ樹皮幹・Y字枝・ブランコ座板 [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
+52. foliageLeafInstanced       : 校庭3樹種の不規則葉塊・花壇生垣花房・廊下観葉植物・遠景並木 [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
+53. playsetMetalInstanced      : 校庭遊具4種（鉄棒・ジャングルジム・滑り台・ブランコ）の塗装鋼管 [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
+54. playsetTireInstanced       : 校庭タイヤ跳び遊具の塗装加硫ゴムタイヤ [InstancedMesh専用] (512×512) | map, normalMap, roughnessMap, envMap
+55. distantBuildingWall        : 校庭向かいの2階建て北校舎棟・体育館のクリームモルタル外壁 (1024×1024) | map, bumpMap, roughnessMap, envMap
+56. distantRoofDark            : 向かい体育館の切妻深緑屋根・北校舎屋上パラペット笠木 (512×512) | map, normalMap, roughnessMap, envMap
+57. distantHillMat             : 校庭遠方のなだらかな緑丘陵・山並み稜線メッシュ (512×512) | map, bumpMap, roughnessMap, envMap
+58. contactShadowRadial        : 主役・先生8人足元の濃い2段減衰丸型接触影(AO) (512×512) | map
+59. contactShadowRadialInstanced: 校庭樹木38本・遊具支柱根元の丸型接触影(AO) [InstancedMesh専用] (512×512) | map
+60. contactShadowRect          : 廊下壁巾木際・引き戸枠・5枚重ね体操マット接地部の角丸矩形接触影(AO) (512×512) | map
+61. contactShadowRectInstanced : 右壁掃除ロッカー・備品棚・ジャングルジム・花壇足元の角丸矩形接触影(AO) [InstancedMesh専用] (512×512) | map
+62. skyDome                    : 窓外に広がる群青天頂〜午後暖色ホライズン＆立体積雲の空ドーム (1024×512) | map
+63. iblSunBounce               : PMREM環境マップ生成用・窓外午後日差しバウンス面 (1024×1024) | map
+64. iblWoodBounce              : PMREM環境マップ生成用・細幅木目床バウンス面 (1024×1024) | map
 
 ================================================================================
 【2. インタラクティブ状態遷移検証・3件の具体的入力値と到達状態対応表】
@@ -81,11 +107,11 @@
 2. 入力値 { dragPx: 120, angleRad: 0 }
    - 発火条件式   : |student.z - gate[0].z| <= 1.15 (SURESURE_CORE_HALF_DEPTH)
    - 到達状態ID   : STATE_SURESURE_CLEAR (目標成立状態)
-   - 発生する構造変化: 第1門敷居中央帯にすれすれ停止し門がCLEARED_SURESUREへ遷移。透明カバン内の立体単位オブジェ2個が可視化され、連鎖カウント=1、次の操作対象が第2門へ遷移。
+   - 発生する構造変化: 第1門敷居中央帯にすれすれ停止し門がCLEARED_SURESUREへ遷移。ランドセル透明ショーケース窓内の立体単位オブジェ2個が可視化され、連鎖カウント=1、次の操作対象が第2門へ遷移。
 
 3. 入力値 { dragPx: 184, angleRad: 0 }
    - 発火条件式   : student.z < gate[0].z - 1.95 && |student.z - gate[1].z| > 1.95
    - 到達状態ID   : STATE_OVERRUN_MISSED (自動補正を行わない目標不成立・取り逃し状態)
-   - 発生する構造変化: 勢い過多で第1門を素通りし左右引き戸が物理閉鎖(SLAMMED_SHUT・単位0個取り逃し確定・自動救済なし)。制服汚れが一気に+2段階(3段階目)へ進行し、第2門手前へ移行。
+   - 発生する構造変化: 勢い過多で第1門を素通りし左右2枚連動引き戸が物理閉鎖(SLAMMED_SHUT・単位0個取り逃し確定・自動救済なし)。制服汚れが一気に+2段階(3段階目)へ進行し、第2門手前へ移行。
 ================================================================================
 -->
