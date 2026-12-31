@@ -216,33 +216,36 @@
 })();
 
 /* =============================================================================
- * 【3D品質仕様 完了条件5：全マテリアルの素材名と使用マップ対応表】
+ * 【3D品質仕様 完了条件5：全マテリアルの素材名と使用マップ対応表（1対1同期）】
  * -----------------------------------------------------------------------------
- * No. | マテリアル名 (キー / 用途)             | 素材種別・解像度               | 使用マップ (map / bumpMap / roughnessMap 等)
- * ----|----------------------------------------|--------------------------------|----------------------------------------------------
- * 01  | skyDomeMat (夜空グラデーション天球)    | 夜空・星雲グラデーション 1024x512 | map (skyGradient)
- * 02  | moonSurfaceMat (夜空の立体月)          | 星結晶・発光ガラス 512x512     | map (starCrystal.map), roughnessMap (starCrystal.roughnessMap), emissive
- * 03  | groundGrassEarthMat (広場・谷の3D地面) | 草・土・苔 1024x1024           | map, bumpMap, roughnessMap (grassEarth 1024x1024)
- * 04  | mountainRockMat (主役山塊・遠景山並み) | 自然岩肌・地層苔岩 512x512     | map, bumpMap, roughnessMap (mountainRock 512x512)
- * 05  | mountainMossCapMat (山頂・トンネル隆起)| 草・苔キャップ 1024x1024       | map, bumpMap, roughnessMap (grassEarth 1024x1024)
- * 06  | portalStoneMasonryMat (トンネル石造門) | 切り石組積・目地 512x512       | map, bumpMap, roughnessMap (stoneMasonry 512x512)
- * 07  | tunnelBoreLiningMat / boreMat (坑道内壁)| 切り石組積＋光予告発光 512x512 | map, bumpMap, roughnessMap (stoneMasonry 512x512), emissive
- * 08  | timberWoodMat (机・待機台・冠梁・柱)   | 杉・オーク木目 512x512         | map, bumpMap, roughnessMap (woodGrain 512x512)
- * 09  | wovenClothMat (机クロス・待機台枕布)   | 金糸刺繍入り綾織布 512x512     | map, bumpMap, roughnessMap (wovenCloth 512x512)
- * 10  | hammeredGoldMat (金の輪・出口輪飾り)   | 槌目・彫金ゴールド金属 512x512 | map, bumpMap, roughnessMap (goldMetal 512x512), envMap(PMREM)
- * 11  | wroughtIronMat (ランタン鋳鉄傘枠)      | 鍛鉄金属 512x512               | map, bumpMap, roughnessMap (goldMetal 512x512), envMap(PMREM)
- * 12  | streamWaterMat (山麓の夜の小川水面)    | 水面さざ波・コースティクス 512x512 | map, bumpMap, roughnessMap (waterRipple 512x512), envMap(PMREM)
- * 13  | starCrystalMat (主役3D星・瓶内星・宝珠)| 星結晶ファセット 512x512       | map, bumpMap, roughnessMap (starCrystal 512x512), emissive, envMap
- * 14  | starEyeGlossMat (星のつぶらな瞳)       | 光沢黒琥珀ガラス 512x512       | map (starCrystal.map), roughnessMap (starCrystal.roughnessMap)
- * 15  | glassJarMat (星がたまる回転体ガラス瓶) | 吹きガラス細工 512x512         | map, bumpMap, roughnessMap (starCrystal 512x512), envMap(PMREM)
- * 16  | warmLanternGlassMat / glowCoreMat /    | 発光琥珀ガラス・予告光・       | map (starCrystal.map), roughnessMap (starCrystal.roughnessMap), emissive
- *     | guideMat / boingMat / ringAuraMat      | 待ち伏せオーラ膜 512x512       |
- * 17  | contactAOMat (全接地物の接触影デカール)| 放射減衰AOグレースケール 256x256| map (contactAO, MultiplyBlending)
- * 18  | instFoliageMat (InstancedMesh 針葉樹葉)| 針葉樹葉束 512x512             | map, bumpMap, roughnessMap (foliageNeedle 512x512)
- * 19  | instTrunkMat (InstancedMesh 樹木幹)    | 樹皮木目 512x512               | map, bumpMap, roughnessMap (woodGrain 512x512)
- * 20  | instBoulderMat (InstancedMesh 苔岩群)  | 苔むした川石・山石 512x512     | map, bumpMap, roughnessMap (mountainRock 512x512)
- * 21  | instGrassTuftMat (InstancedMesh 草束)  | 野草テクスチャ 1024x1024       | map, bumpMap, roughnessMap (grassEarth 1024x1024)
- * 22  | instSkyStarMat (InstancedMesh 遠景3D星)| 夜空の立体星結晶 512x512       | map (starCrystal.map), roughnessMap (starCrystal.roughnessMap), emissive
+ * No. | マテリアル名 (キー / 用途)                | 素材種別・解像度                  | 使用マップ (map / normalMap / roughnessMap 等)
+ * ----|-------------------------------------------|-----------------------------------|------------------------------------------------------------
+ * 01  | skyDomeMat (夜空天球・天の川星雲帯)       | 深夜藍〜夜気光階調 1024x512       | map (skyGradient)
+ * 02  | moonSurfaceMat (立体三日月)               | 乳白銀色クレーター月面 512x512    | map, normalMap, roughnessMap (moonSurface 512x512), emissive
+ * 03  | groundGrassEarthMat (高密度起伏広場・川床)| 夜露野草・腐葉土・小石 1024x1024  | map, normalMap, roughnessMap (grassEarth 1024x1024), vertexColors
+ * 04  | mountainRockMat (主役地層岩山・遠景山脈)  | 花崗閃緑岩・粘板岩層理 1024x1024  | map, normalMap, roughnessMap (mountainRock 1024x1024), vertexColors
+ * 05  | naturalStonePropMat (飛び石・太鼓橋・礎石)| 自然石材（非頂点カラー）1024x1024 | map, normalMap, roughnessMap (mountainRock 1024x1024)
+ * 06  | portalStoneMasonryMat (石門・迫石・高架橋)| 切り石組積・彫り込み目地 512x512  | map, normalMap, roughnessMap (stoneMasonry 512x512)
+ * 07  | tunnelBoreLiningMat / boreMat (開坑道内壁)| 切り石内壁・支保工照り返し 512^2  | map, normalMap, roughnessMap (stoneMasonry 512x512), emissive
+ * 08  | timberWoodMat (二股架台・丸太卓・梁・角柱)| 蜜蝋仕上げ古材木目 512x512        | map, normalMap, roughnessMap (woodGrain 512x512)
+ * 09  | wovenClothMat (架台枕・丸太卓ランナー)    | 夜色藍鉄ウール綾織＆茜縁 512x512  | map, normalMap, roughnessMap (wovenCloth 512x512)
+ * 10  | hammeredGoldMat (金の輪・出口輪飾り・口金)| 槌目・ヘアライン彫金金 512x512    | map, normalMap, roughnessMap (goldMetal 512x512), envMap(PMREM)
+ * 11  | wroughtIronMat (街灯傘・腕木・壁灯・鉄帯) | 黒錆び鍛鉄 512x512                | map, normalMap, roughnessMap (forgedIron 512x512), envMap(PMREM)
+ * 12  | streamWaterMat (蛇行渓流クリアコート水面) | 等方さざ波・深淵沢水 512x512      | map, normalMap, roughnessMap (waterRipple 512x512), envMap, vertexColors
+ * 13  | starCrystalMat (主役3D星・瓶内星・宝珠)   | 琥珀金クリスタルファセット 512^2  | map, normalMap, roughnessMap (starCrystal 512x512), clearcoat, envMap
+ * 14  | starEyeGlossMat (星の黒曜ガラス瞳)        | 純黒曜クリアコートガラス          | clearcoat(1.0), envMap(PMREM) ＋ 立体白キャッチライト球
+ * 15  | glassJarMat / glassJarInnerMat (星瓶二重) | 吹きガラス脈理 512x512            | map, normalMap, roughnessMap (blownGlass 512x512), transmission, envMap
+ * 16  | warmLanternGlassMat (街灯ホヤ・通気灯窓)  | 発光琥珀吹きガラス 512x512        | map, roughnessMap (blownGlass 512x512), emissive
+ * 17  | volumetricSpillMat / valleyMistMat        | 出口光束コーン・床照り返し・谷霧  | map (volumetricSpill 128x256 / softMist 256x128)
+ * 18  | contactAOMat / ringShadowMat (地形追従AO) | 放射減衰接触影 256x256            | map (contactAO 256x256, MultiplyBlending)
+ * 19  | instTrunkMat (InstancedMesh 樹種A/B幹)    | 縦割れ荒樹皮 512x512              | map, normalMap, roughnessMap (treeBark 512x512), instanceColor
+ * 20  | instFoliageSpruceMat (樹種A トウヒ多段葉) | 高コントラスト針葉・葉叢 512x512  | map, normalMap, roughnessMap (foliageCanopy 512x512), instanceColor
+ * 21  | instFoliageCanopyMat (樹種B樹冠・樹種Cシダ)| 広葉樹冠＆シダ低木葉叢 512x512   | map, normalMap, roughnessMap (foliageCanopy 512x512), instanceColor
+ * 22  | instBoulderMat (3種非対称川石・苔岩 96個) | 自然岩盤・節理 1024x1024          | map, normalMap, roughnessMap (mountainRock 1024x1024), instanceColor
+ * 23  | instGrassTuftMat (曲線6枚葉野草束 240株)  | 夜露野草葉叢 1024x1024            | map, normalMap, roughnessMap (grassEarth 1024x1024), instanceColor
+ * 24  | instSkyStarMat (色温度別遠景3D星 140個)   | 夜空星結晶 512x512                | map, roughnessMap (starCrystal 512x512), emissive, instanceColor
+ * 25  | instStarCrystalMat (瓶内積層星・星粒子群) | Instanced 星結晶 512x512          | map, normalMap, roughnessMap (starCrystal 512x512), clearcoat, envMap
+ * 26  | instGoldOrnamentMat (出口金の輪飾り群)    | Instanced 彫金ゴールド 512x512    | map, normalMap, roughnessMap (goldMetal 512x512), envMap(PMREM)
  *
  * =============================================================================
  * 【インタラクティブ実装 完了条件4：3つの具体的入力値と到達状態ID・構造変化の対応関係】
@@ -255,15 +258,15 @@
  *    - 到達状態ID：STATE_MISS_UNPLACED_STANDBY（自動補正を行わない目標不成立状態・未配置素通り周回）
  *    - 発生する構造変化：
  *      ・表示要素の構成：ガラス瓶の星メッシュ追加なし(jarStarCount=0)、出口の金の輪飾り追加なし、待機台の誘い光ハロー(standHaloMesh)が脈動表示、星は消えず STANDBY_FLYBY_LOOP 軌道で山の上を周回。
- *      ・物理・論理ステータス：ring.isArmed = false（待機台ドック状態）、星の速度は加速しない。
- *      ・次に実行可能な操作：待機クッション台から金の輪をピックアップして出口へ武装配置する操作。
+ *      ・物理・論理ステータス：ring.isArmed = false（待機クレードル架台ドック状態）、星の速度は加速しない。
+ *      ・次に実行可能な操作：待機クレードル架台から金の輪をピックアップして出口へ武装配置する操作。
  *
  * 2. 具体的入力値②（範囲中央左・目標出口座標）：inputWorldPos = { x: -2.50, y: 1.70, z: 1.96 }
  *    - 発火条件式：dist2XY(input, exits[0].ambushPos) <= EXIT_SNAP_RADIUS(2.25) により ring.isArmed = true, snappedExitId = 0 となり、
  *                  星出現時に ring.isArmed && dist3(ring.pos, activeExit.ambushPos) <= CAPTURE_RADIUS(2.38) が真
  *    - 到達状態ID：STATE_CAPTURE_SUCCESS（目標成立状態・吸着キャッチ＆2種蓄積＆次星加速）
  *    - 発生する構造変化：
- *      ・表示要素の構成：星が金の輪へ磁石吸着したのち右前のガラス瓶へ飛行し、瓶内部に実在3D星メッシュが1個積層追加(jarStarCount: 0→1)＋左トンネル出口アーチに3D「金の輪の飾り」メッシュが1個新設追加(leftExitOrnaments: 0→1)。さらに閾値到達時は山とトンネル門の3D構造自体が次段階へ変形。
+ *      ・表示要素の構成：星が金の輪へ磁石吸着したのち右前の吹きガラス瓶へ飛行し、瓶内部に実在3D星メッシュが1個積層追加(jarStarCount: 0→1)＋左トンネル出口アーチに3D「金の輪の飾り」メッシュが1個新設追加(leftExitOrnaments: 0→1)。さらに閾値到達時は山とトンネル門の3D構造自体が次段階へ変形。
  *      ・物理・論理ステータス：caughtStarCount が増加し、次に出現する星の移動速度 starSpeed が単調増加(4.65 → 5.32...)、ガラス瓶内部光源強度が上昇。
  *      ・次に実行可能な操作：加速した次の星（または新段階の変形トンネル出口）に対する新たな待ち伏せ配置操作。
  *
