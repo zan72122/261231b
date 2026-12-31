@@ -1,0 +1,341 @@
+/* しびれあしで おしょうこう — 完全ノンバーバル（文字・数字ゼロ）UIスタイル */
+*, *::before, *::after {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #2b1d14;
+  touch-action: none;
+}
+
+#app-container {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  touch-action: none;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* 上部ピクトグラムHUD（文字・数字なし） */
+#hud-top {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* 3段階ピクトグラム進行ビーズ */
+#stage-beads {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(38, 23, 14, 0.72);
+  border: 2px solid rgba(235, 188, 104, 0.55);
+  border-radius: 999px;
+  padding: 8px 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+}
+
+.stage-bead {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(84, 58, 38, 0.75);
+  border: 2px solid rgba(214, 173, 112, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.stage-bead svg {
+  width: 26px;
+  height: 26px;
+  opacity: 0.55;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.stage-bead.active {
+  background: radial-gradient(circle at 35% 30%, #ffe08a, #d88b28);
+  border-color: #fff3c4;
+  transform: scale(1.13);
+  box-shadow: 0 0 16px rgba(255, 206, 84, 0.75);
+}
+
+.stage-bead.active svg {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+.stage-bead.done {
+  background: radial-gradient(circle at 35% 30%, #9be17b, #4c9c42);
+  border-color: #e4ffd4;
+}
+
+.stage-bead.done svg {
+  opacity: 0.95;
+}
+
+.stage-connector {
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(214, 173, 112, 0.32);
+  transition: background 0.3s ease;
+}
+
+.stage-connector.done {
+  background: #ffd46b;
+}
+
+/* 2種類の蓄積ピクトグラムバッジ（煙だまシルエット＆足元波紋アイコン） */
+#accum-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(38, 23, 14, 0.72);
+  border: 2px solid rgba(235, 188, 104, 0.5);
+  border-radius: 999px;
+  padding: 7px 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+#smoke-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.smoke-pip {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1.5px solid rgba(255, 244, 218, 0.28);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.smoke-pip.filled {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #ffd9a0);
+  border-color: #ffffff;
+  transform: scale(1.18);
+  box-shadow: 0 0 8px rgba(255, 236, 185, 0.8);
+}
+
+.smoke-pip.gold {
+  background: radial-gradient(circle at 35% 30%, #fff8c8, #ffae34);
+  border-color: #fff6b0;
+  box-shadow: 0 0 10px rgba(255, 196, 64, 0.95);
+}
+
+#wobble-rings-hud {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#wobble-rings-hud svg {
+  width: 32px;
+  height: 32px;
+  overflow: visible;
+}
+
+/* 右上アイコンボタン群（5歳児が押しやすい58px丸ボタン） */
+#hud-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.icon-btn {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 3px solid #ffe4a3;
+  background: radial-gradient(circle at 35% 28%, #7a4b2a, #472814);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4), inset 0 2px 4px rgba(255, 255, 255, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.16s ease, background 0.2s ease;
+  touch-action: manipulation;
+}
+
+.icon-btn:active {
+  transform: scale(0.91);
+}
+
+.icon-btn svg {
+  width: 30px;
+  height: 30px;
+}
+
+.icon-btn.muted {
+  background: radial-gradient(circle at 35% 28%, #594a42, #2f2622);
+  border-color: rgba(255, 228, 163, 0.45);
+}
+
+/* 操作ガイド（指スワイプ／お辞儀ジェスチャーの絵アイコンのみ） */
+#gesture-guide {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 12;
+  transition: opacity 0.35s ease;
+}
+
+#gesture-guide.hidden {
+  opacity: 0;
+}
+
+.guide-bubble {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 244, 206, 0.92), rgba(240, 186, 84, 0.78));
+  border: 3px solid #ffffff;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: guidePulse 1.6s ease-in-out infinite;
+}
+
+.guide-bubble svg {
+  width: 74px;
+  height: 74px;
+}
+
+@keyframes guidePulse {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-10px) scale(1.06); }
+}
+
+/* 到達状態ごとのノンバーバル結果バッジ＆リスタート大ボタン */
+#arrival-overlay {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 22px;
+  border-radius: 999px;
+  background: rgba(38, 22, 13, 0.84);
+  border: 3px solid #ffd87a;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+  z-index: 20;
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+#arrival-overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(30px) scale(0.88);
+}
+
+#arrival-emblem {
+  width: 78px;
+  height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#arrival-emblem svg {
+  width: 76px;
+  height: 76px;
+}
+
+#arrival-burst-btn,
+#arrival-replay-btn {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  border: 3.5px solid #fff7d6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+  transition: transform 0.16s ease;
+  touch-action: manipulation;
+}
+
+#arrival-burst-btn {
+  background: radial-gradient(circle at 32% 28%, #ffcf5c, #d96b18);
+  animation: gentleBounce 1.4s ease-in-out infinite;
+}
+
+#arrival-burst-btn.hidden {
+  display: none;
+}
+
+#arrival-replay-btn {
+  background: radial-gradient(circle at 32% 28%, #7be068, #329638);
+  animation: gentleBounce 1.4s ease-in-out infinite;
+}
+
+#arrival-overlay.fail-mode {
+  border-color: #ffab5e;
+  background: rgba(54, 28, 16, 0.88);
+}
+
+#arrival-overlay.fail-mode #arrival-replay-btn {
+  background: radial-gradient(circle at 32% 28%, #ffb347, #e0631c);
+}
+
+#arrival-burst-btn:active,
+#arrival-replay-btn:active {
+  transform: scale(0.9);
+}
+
+#arrival-burst-btn svg,
+#arrival-replay-btn svg {
+  width: 40px;
+  height: 40px;
+}
+
+@keyframes gentleBounce {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+@media (max-width: 680px) {
+  #stage-beads { padding: 6px 10px; gap: 5px; }
+  .stage-bead { width: 34px; height: 34px; }
+  .stage-bead svg { width: 20px; height: 20px; }
+  #accum-strip { padding: 5px 10px; gap: 7px; }
+  .smoke-pip { width: 9px; height: 9px; }
+  .icon-btn { width: 48px; height: 48px; }
+  .icon-btn svg { width: 24px; height: 24px; }
+}
