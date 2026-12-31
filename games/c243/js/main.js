@@ -40,7 +40,7 @@
       pointerNDC.set(ndcX, ndcY);
       raycaster.setFromCamera(pointerNDC, world.camera);
 
-      // Direct 3D sphere raycast check so tapping/dragging over any 3D ball hits without perspective drift
+      // Direct 3D sphere raycast check on active lottery ball meshes ONLY (glass dome & magnet excluded)
       if (checkDirectBallHit && state.phase === 'AIMING') {
         const activeMeshes = [];
         const meshToBall = new Map();
@@ -132,7 +132,6 @@
     canvas.addEventListener('pointermove', function (ev) {
       ev.preventDefault();
       if (!isPointerDown) {
-        // Subtle 3D perspective look-around even on hover
         computeDomeCoordsFromEvent(ev, false);
         return;
       }
@@ -184,7 +183,7 @@
           if (gv) {
             const cardWorld = new THREE.Vector3(gv.layout.x, gv.layout.y + 0.62, gv.layout.z + 0.52);
             world.spawnLightBeam(
-              new THREE.Vector3(world.trayWorldPos.x, 1.52, world.trayWorldPos.z),
+              new THREE.Vector3(world.trayWorldPos.x, 1.66, world.trayWorldPos.z),
               cardWorld,
               0xffd43b
             );
@@ -194,14 +193,14 @@
           if (gv) {
             const cardWorld = new THREE.Vector3(gv.layout.x, gv.layout.y + 0.62, gv.layout.z + 0.52);
             world.spawnLightBeam(
-              new THREE.Vector3(world.trayWorldPos.x, 1.52, world.trayWorldPos.z),
+              new THREE.Vector3(world.trayWorldPos.x, 1.66, world.trayWorldPos.z),
               cardWorld,
               0xff4d4d
             );
           }
         } else if (ev.type === 'PLAYER_CARD_COMPLETED') {
           world.spawnLightBeam(
-            new THREE.Vector3(world.trayWorldPos.x, 1.52, world.trayWorldPos.z),
+            new THREE.Vector3(world.trayWorldPos.x, 1.66, world.trayWorldPos.z),
             world.playerCardOrigin.clone(),
             0xffe066
           );
@@ -210,11 +209,11 @@
           world.actionDolly = 0.52;
           const gv = world.groupVisuals[ev.groupIndex];
           if (gv) {
-            const fromGuest = new THREE.Vector3(gv.layout.x, gv.layout.y + 1.15, gv.layout.z);
+            const fromGuest = new THREE.Vector3(gv.layout.x, gv.layout.y + 1.32, gv.layout.z);
             const toBulb = new THREE.Vector3(
               world.pedestalWorldPos.x,
-              world.pedestalWorldPos.y + 0.65,
-              world.pedestalWorldPos.z + 0.75
+              world.pedestalWorldPos.y + 0.58,
+              world.pedestalWorldPos.z + 0.95
             );
             world.spawnLightBeam(fromGuest, toBulb, 0xffab1f);
           }
@@ -266,45 +265,70 @@
 
 /* ============================================================================
  * 【3D品質仕様 完了条件：全マテリアル素材名・使用マップ対応表】
- * シーン内の全マテリアル（通常Mesh用・InstancedMesh専用・クローン動的発光材・IBL背景材）を網羅：
+ * シーン内の全マテリアル（通常Mesh用・InstancedMesh専用・Sprite専用・クローン動的発光材・IBL背景材）を網羅：
  *
- * 1.  mat_tatami_floor             : 宴会場の畳・金襴縁床 (1024x1024)         | map, normalMap, roughnessMap
- * 2.  mat_snow_garden_ground       : 窓外の雪と苔の夜庭地面 (1024x1024)       | map, normalMap, roughnessMap
- * 3.  mat_hinoki_wood              : 檜ステージ床・柱・障子枠・手前卓 (512x512)| map, normalMap, roughnessMap
- * 4.  mat_dark_keyaki_wood         : 欅の抽選機台座・座卓・大梁・宝箱 (512x512)| map, normalMap, roughnessMap
- * 5.  mat_rafter_instanced_wood    : 天井垂木・障子組子 InstancedMesh専用      | map, normalMap, roughnessMap
- * 6.  mat_banquet_brocade          : 緋毛氈・金襴ステージ布・景品座台 (512x512)| map, normalMap, roughnessMap
- * 7.  mat_zabuton_instanced_cloth  : 参加者座布団 InstancedMesh専用 (512x512) | map, normalMap, roughnessMap
- * 8.  mat_brushed_brass            : 抽選機真鍮枠・排出口・リボン・金杯 (512) | map, normalMap, roughnessMap
- * 9.  mat_brushed_steel            : 磁石先端鋼鉄・フライング封鎖金具 (512)   | map, normalMap, roughnessMap
- * 10. mat_magnet_red_metal         : U字磁石の赤塗装金属アーチ (512x512)      | map, normalMap, roughnessMap
- * 11. mat_glass_dome               : 透明ガラス抽選ドーム (512x512)           | map, normalMap, roughnessMap
- * 12. mat_plaster_wall             : 会場左右の漆喰壁 (512x512)               | map, normalMap, roughnessMap
- * 13. mat_granite_stone            : 庭園の石灯籠（灯篭）御影石 (512x512)     | map, normalMap, roughnessMap
- * 14. mat_stepping_stone_instanced : 庭園の飛石・池縁石 InstancedMesh専用     | map, normalMap, roughnessMap
- * 15. mat_pond_water               : 庭園の池の水面（動的波法線）(512x512)    | map, normalMap, roughnessMap
- * 16. mat_washi_shoji              : 障子の手漉き和紙 (512x512)               | map, bumpMap, roughnessMap, emissiveMap
- * 17. mat_chochin_lantern          : 提灯シェード基本和紙材 (512x512)         | map, bumpMap, roughnessMap, emissiveMap
- * 18. mat_stage_lantern_0..3       : 段階進行4連提灯の個別発光和紙材 (512)    | map, bumpMap, roughnessMap, emissiveMap
- * 19. mat_guest_skin               : 参加者の肌（微細クレイ織り質感 512x512） | map, normalMap, roughnessMap
- * 20. mat_guest_hair               : 参加者の髪・足袋 (512x512)               | map, normalMap, roughnessMap
- * 21. mat_guest_eye_feature        : 参加者の瞳（艶陶器マイクロ法線 512x512） | map, normalMap, roughnessMap
- * 22. mat_guest_cheek              : 参加者の頬 (512x512)                     | map, normalMap, roughnessMap
- * 23. mat_guest_outfit_0..5        : 6組別の羽織・着物布地 (512x512×6色)      | map, normalMap, roughnessMap
- * 24. mat_teacup_instanced         : 卓上の湯呑み・みかん InstancedMesh専用   | map, normalMap, roughnessMap
- * 25. mat_pine_instanced           : 庭園の松葉房 InstancedMesh専用 (512x512) | map, normalMap, roughnessMap
- * 26. mat_confetti_instanced       : 紙吹雪 InstancedMesh専用 (512x512)       | map, bumpMap, roughnessMap
- * 27. mat_expectation_bulb         : 景品台の期待電球＆カード上部球（クローン含む）| map, normalMap, roughnessMap, emissiveMap
- * 28. mat_magnetic_aura            : 磁力リング＆連鎖光球（クローン含む）     | map, roughnessMap, emissiveMap
- * 29. mat_exit_guide_halo          : 排出口誘導リング発光材 (512x512)         | map, roughnessMap, emissiveMap
- * 30. mat_prize_cream              : 景品ケーキ生クリーム・太鼓革面 (512x512) | map, normalMap, roughnessMap
- * 31. mat_prize_crimson            : 一等景品箱・苺・赤漆景品材 (512x512)     | map, normalMap, roughnessMap
- * 32. mat_prize_emerald            : 景品メロン・宝石装飾材 (512x512)         | map, normalMap, roughnessMap
- * 33. mat_lottery_ball_<motif>     : 抽選球15絵柄（mikan/ichigo/crown/ringo/daruma/tai/taiko/cake/suzu/melon/pudding/ebi/budo/kasa/sensu 各512x512） | map, normalMap, roughnessMap, emissiveMap
- * 34. mat_card_tile_unlit_<motif>  : ビンゴカード未点灯絵マス15種 (各512x512) | map, normalMap, roughnessMap
- * 35. mat_card_tile_lit_<motif>    : ビンゴカード点灯絵マス15種 (各512x512)   | map, normalMap, roughnessMap, emissiveMap
- * 36. mat_sky_gradient             : 黄昏〜夜空のグラデーション天球 (512x512) | map
- * 37. mat_contact_ao               : 接地部ソフト接触影（MultiplyBlending）   | map
+ * 1.  mat_tatami_floor             : 宴会場の祝儀敷き畳・金糸菱文様縁床 (1024x1024) | map, normalMap, roughnessMap
+ * 2.  mat_kohaku_maku              : 舞台前面・側面の立体襞付き紅白幕・金茶組紐 (1024x512) | map, normalMap, roughnessMap
+ * 3.  mat_snow_garden_ground       : 窓外の月夜雪・濃苔の起伏庭園地形 (1024x1024) | map, normalMap, roughnessMap
+ * 4.  mat_hinoki_wood              : 檜ステージ床・面取り角柱・鴨居敷居・障子組子 (512x512) | map, normalMap, roughnessMap
+ * 5.  mat_dark_keyaki_wood         : 濃欅の上框・座卓・抽選機台座・前景梁・お盆 (512x512) | map, normalMap, roughnessMap
+ * 6.  mat_rafter_instanced_wood    : 天井垂木・軒先化粧垂木・欄間格子 InstancedMesh専用 (512x512) | map, normalMap, roughnessMap
+ * 7.  mat_banquet_brocade          : 緋毛氈・金襴ステージ布・景品下段台座・卓ランナー (512x512) | map, normalMap, roughnessMap
+ * 8.  mat_zabuton_instanced_cloth  : 参加者座布団 InstancedMesh専用 (512x512) | map, normalMap, roughnessMap
+ * 9.  mat_urushi_lacquer           : 一等玉手箱・上段回転盤・金屏風縁の濃紅溜塗り本漆＆金蒔絵 (512x512) | map, normalMap, roughnessMap
+ * 10. mat_gold_byobu               : 舞台左右4曲1双金屏風・金箔化粧箱の金箔押し砂子霞 (512x512) | map, normalMap, roughnessMap
+ * 11. mat_brushed_brass            : 抽選機真鍮枠・オープン樋レール・隅金具・フットライト (512x512) | map, normalMap, roughnessMap
+ * 12. mat_gold_trophy              : 黄金招き猫トロフィー・末広金扇子・立体布リボンの高反射金 (512x512) | map, normalMap, roughnessMap
+ * 13. mat_brushed_steel            : 磁石先端ポールシュー・フライング封鎖クランプ鎖金具 (512x512) | map, normalMap, roughnessMap
+ * 14. mat_magnet_red_metal         : 幅広U字磁石の深紅塗装金属アーチ (512x512) | map, normalMap, roughnessMap
+ * 15. mat_glass_dome               : 正面クリア・フレネル調ガラス抽選ドーム (512x512) | map, alphaMap, normalMap, roughnessMap
+ * 16. mat_plaster_wall             : 会場左右の漆喰壁・築地塀白壁 (512x512) | map, normalMap, roughnessMap
+ * 17. mat_granite_stone            : 庭園の雪見灯籠・柱根巻礎石の御影石 (512x512) | map, normalMap, roughnessMap
+ * 18. mat_stepping_stone_instanced : 洲浜池畔景石・飛石 InstancedMesh専用 (512x512) | map, normalMap, roughnessMap
+ * 19. mat_pond_water               : 洲浜型池の濃紺鏡面水面（動的波法線 512x512） | map, normalMap, roughnessMap
+ * 20. mat_vermilion_bridge         : 庭園の朱塗り木製太鼓橋・紅白鉢巻赤布材 (512x512) | map, normalMap, roughnessMap
+ * 21. mat_kawara_roof              : 軒先瓦庇・築地塀瓦・遠景温泉宿屋根の燻し瓦材 (512x512) | map, normalMap, roughnessMap
+ * 22. mat_washi_shoji              : 障子・熨斗紙・手前湯呑み・雪見灯籠火袋の手漉き和紙 (512x512) | map, bumpMap, roughnessMap, emissiveMap
+ * 23. mat_chochin_lantern          : 竹ひご横縞リブ入り宴会吊り提灯和紙材（朱・紅白クローン含む 512x512） | map, bumpMap, roughnessMap, emissiveMap
+ * 24. mat_stage_lantern_0..3       : 段階進行4連提灯の個別発光リブ和紙材 (512x512) | map, bumpMap, roughnessMap, emissiveMap
+ * 25. mat_lantern_halo_sprite      : 全点灯提灯・灯籠・月暈の加算合成暖色グローハロー Sprite専用 (256x256) | map
+ * 26. mat_guest_skin_0..3          : 参加者の肌4色バリエーション（陶器クレイ微細質感 512x512） | map, normalMap, roughnessMap
+ * 27. mat_guest_hair_0..3          : 参加者の髪4色（黒・栗・焦茶・銀混じり毛束異方性 512x512） | map, normalMap, roughnessMap
+ * 28. mat_guest_kimono_0..5        : 伝統幾何学和柄6種の内側着物（麻の葉・市松・青海波・矢絣・梅小紋・亀甲 512x512） | map, normalMap, roughnessMap
+ * 29. mat_guest_haori_0..5         : メンバー別6色ちりめん羽織・袂・帯結び布地 (512x512) | map, normalMap, roughnessMap
+ * 30. mat_tabi_white               : 白足袋・半襟・紅白うちわ白地・水引白糸材 (512x512) | map, normalMap, roughnessMap
+ * 31. mat_guest_eye_feature        : 参加者の艶黒瞳・可動立体眉（白磁マイクロ法線 512x512） | map, normalMap, roughnessMap
+ * 32. mat_eye_highlight            : 瞳のキャッチライト白ハイライト点（直径0.024m） | map, emissiveMap
+ * 33. mat_guest_cheek              : 参加者の桜色頬 (512x512) | map, normalMap, roughnessMap
+ * 34. mat_teacup_instanced         : 座卓の陶器湯呑み（Lathe 18分割）InstancedMesh専用 (512x512) | map, normalMap, roughnessMap
+ * 35. mat_green_tea_instanced      : 湯呑み内の緑茶水面ディスク InstancedMesh専用 (512x512) | map, normalMap, roughnessMap
+ * 36. mat_mikan_instanced          : 座卓の扁平みかん果実 InstancedMesh専用 (512x512) | map, normalMap, roughnessMap
+ * 37. mat_tokkuri_instanced        : 瓢箪型徳利・お猪口酒器 InstancedMesh専用 (512x512) | map, normalMap, roughnessMap
+ * 38. mat_citrus_orange            : 手前特等席お盆のみかん果皮材 (512x512) | map, normalMap
+ * 39. mat_melon_rind               : クラウンマスクメロンの立体網目コルク果皮 (512x512) | map, normalMap, roughnessMap
+ * 40. mat_komodaru_straw           : 祝ミニ菰樽・雪吊り藁ぼっちの荒縄編み藁巻き (512x512) | map, normalMap, roughnessMap
+ * 41. mat_pine_bark                : 庭園黒松5本のうねる主幹・枝の亀甲状樹皮 (512x512) | map, normalMap, roughnessMap
+ * 42. mat_pine_foliage_core        : 黒松の棚枝濃緑コア＆松竹梅の松葉材 (512x512) | map, normalMap, roughnessMap
+ * 43. mat_pine_foliage_cutout      : 黒松の放射松葉針束アルファカットアウト層 (512x512 RGBA) | map, normalMap, roughnessMap
+ * 44. mat_snow_cap                 : 黒松棚枝・雪見灯籠笠・太鼓橋欄干・遠山尾根の月光冠雪材 (512x512) | map, normalMap, roughnessMap
+ * 45. mat_bamboo_instanced         : 庭園左右の節付き青竹18本 InstancedMesh専用 (512x512) | map, normalMap, roughnessMap
+ * 46. mat_distant_mountain_mid     : 遠景第1層の冬山稜線（z=-35m 濃紺藍） | map, roughnessMap
+ * 47. mat_distant_mountain_far     : 遠景第2層の最遠雪山連峰（z=-47m 深藍） | map, roughnessMap
+ * 48. mat_distant_window_glow      : 築地塀の向こうの老舗温泉宿・琥珀障子窓発光材 | map, bumpMap, emissiveMap
+ * 49. mat_moon_disc                : 冬夜空の満月ディスク材 (256x256) | map
+ * 50. mat_confetti_instanced       : 総取り祝賀紙吹雪120枚 InstancedMesh専用 (512x512) | map, bumpMap, roughnessMap
+ * 51. mat_expectation_bulb         : フィラメント芯入り期待ガラス電球＆カード上部球（クローン含む） | map, normalMap, roughnessMap, emissiveMap
+ * 52. mat_magnetic_aura            : 背面磁力リング・玉手箱内部金光・フィラメント・連鎖光球（クローン含む） | map, roughnessMap, emissiveMap
+ * 53. mat_exit_guide_halo          : 排出口誘導リング発光材 (512x512) | map, roughnessMap, emissiveMap
+ * 54. mat_prize_cream              : 三段ケーキ生クリームロゼット・太鼓革面 (512x512) | map, normalMap, roughnessMap
+ * 55. mat_prize_crimson            : 艶苺・林檎・水引紅糸・赤首輪材 (512x512) | map, normalMap, roughnessMap
+ * 56. mat_prize_emerald            : 果物葉・ヘタ・メロンT字蔓・手前緑茶材 (512x512) | map, normalMap, roughnessMap
+ * 57. mat_lottery_ball_<motif>     : 抽選球15絵柄（各1024x1024 高視認太縁取り＋4色極バンド） | map, normalMap, roughnessMap, emissiveMap
+ * 58. mat_card_tile_unlit_<motif>  : ビンゴカード未点灯絵マス15種 (各512x512) | map, normalMap, roughnessMap
+ * 59. mat_card_tile_lit_<motif>    : ビンゴカード点灯絵マス15種 (各512x512) | map, normalMap, roughnessMap, emissiveMap
+ * 60. mat_sky_gradient             : 冬夜空のグラデーション星天球 (512x512) | map
+ * 61. mat_contact_ao               : 円形オブジェクト用ソフト接触影（256x256 MultiplyBlending） | map
+ * 62. mat_rounded_rect_ao          : 角丸矩形オブジェクト用ソフト接触影（256x256 SDF MultiplyBlending） | map
  * ============================================================================
  *
  * 【インタラクティブ実装の完了条件：3種類の具体的入力値と到達状態の対応関係】
