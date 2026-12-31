@@ -1,0 +1,208 @@
+/* 『でこぼこみちの いしなおし』(Dekoboko Michi 3D) - 完全ノンバーバル（文字・数字ゼロ）UI */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #1b58a4;
+  touch-action: none;
+}
+
+#game-container {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  touch-action: none;
+  overflow: hidden;
+}
+
+#webgl-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* 上部オーバーレイ（文字・数字なし、絵と形のみの進行ドット＆アイコンボタン） */
+#hud-bar {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 20;
+}
+
+#stage-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(34, 48, 34, 0.46);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 245, 214, 0.35);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+.stage-cluster {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.stone-pip {
+  width: 15px;
+  height: 12px;
+  border-radius: 4px;
+  background: rgba(226, 216, 198, 0.32);
+  border: 1.5px solid rgba(255, 248, 228, 0.45);
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease, box-shadow 0.3s ease;
+}
+
+.stage-cluster[data-stage="2"] .stone-pip {
+  width: 18px;
+  height: 14px;
+}
+
+.stage-cluster[data-stage="3"] .stone-pip {
+  width: 21px;
+  height: 15px;
+}
+
+.stone-pip.active {
+  background: rgba(255, 225, 148, 0.62);
+  border-color: #fff6d6;
+  transform: scale(1.10);
+}
+
+.stone-pip.done {
+  background: linear-gradient(180deg, #ffe27a 0%, #f0a830 100%);
+  border-color: #fff9e2;
+  box-shadow: 0 0 10px rgba(255, 206, 84, 0.75);
+  transform: scale(1.06);
+}
+
+/* 2種類の蓄積（平らな道の伸び ＆ 脇の石積み）の絵アイコンゲージ（文字・数字ゼロ） */
+#accum-Meters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 6px;
+  padding-left: 10px;
+  border-left: 1.5px solid rgba(255, 245, 214, 0.25);
+}
+
+.accum-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.accum-track {
+  width: 48px;
+  height: 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+  border: 1px solid rgba(255, 245, 214, 0.35);
+}
+
+.accum-fill-road {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #f3d9a4, #ffd15c);
+  border-radius: 6px;
+  transition: width 0.4s ease;
+}
+
+.accum-fill-pile {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #a99d8c, #d9cbb7);
+  border-radius: 6px;
+  transition: width 0.35s ease;
+}
+
+/* 右上アイコンボタン群 */
+#control-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.icon-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 248, 226, 0.65);
+  background: rgba(36, 54, 38, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.26);
+  transition: transform 0.18s ease, background 0.2s ease;
+}
+
+.icon-btn:active {
+  transform: scale(0.91);
+}
+
+.icon-btn svg {
+  width: 27px;
+  height: 27px;
+  fill: none;
+  stroke: #fff8e6;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-btn.highlight-pulse {
+  background: linear-gradient(180deg, #f6b93b 0%, #e58e26 100%);
+  border-color: #fffbe8;
+  animation: pulseBtn 1.4s infinite ease-in-out;
+}
+
+@keyframes pulseBtn {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+/* 3秒無操作時のみ現れる非言語の指シルエットガイド */
+#finger-guide {
+  position: fixed;
+  width: 64px;
+  height: 64px;
+  pointer-events: none;
+  z-index: 15;
+  opacity: 0;
+  transform: translate(-20%, -15%);
+  transition: opacity 0.28s ease;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.35));
+}
+
+#finger-guide.visible {
+  opacity: 0.92;
+}
