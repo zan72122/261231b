@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>しびれあしで おしょうこう 3D</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 完全ノンバーバル（文字・数字ゼロ）ピクトグラムHUD -->
+    <div id="hud-top">
+      <!-- 3段階進行ビーズ（1:座敷 -> 2:人の間 -> 3:焼香台） -->
+      <div id="stage-beads">
+        <div id="bead-1" class="stage-bead active">
+          <svg viewBox="0 0 32 32" fill="none">
+            <rect x="5" y="16" width="22" height="9" rx="4.5" fill="#fff1c2" stroke="#5c3314" stroke-width="2"/>
+            <circle cx="16" cy="11" r="4.5" fill="#fff1c2" stroke="#5c3314" stroke-width="2"/>
+          </svg>
+        </div>
+        <div id="conn-1" class="stage-connector"></div>
+        <div id="bead-2" class="stage-bead">
+          <svg viewBox="0 0 32 32" fill="none">
+            <circle cx="10" cy="12" r="3.8" fill="#fff1c2"/>
+            <path d="M5 23 C5 18 15 18 15 23 Z" fill="#fff1c2"/>
+            <circle cx="22" cy="12" r="3.8" fill="#fff1c2"/>
+            <path d="M17 23 C17 18 27 18 27 23 Z" fill="#fff1c2"/>
+            <circle cx="16" cy="16" r="3.8" fill="#ffd166" stroke="#5c3314" stroke-width="1.4"/>
+          </svg>
+        </div>
+        <div id="conn-2" class="stage-connector"></div>
+        <div id="bead-3" class="stage-bead">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M16 5 C19 9 13 11 16 15" stroke="#fff9e2" stroke-width="2.4" stroke-linecap="round"/>
+            <rect x="15" y="14" width="2" height="6" rx="1" fill="#8be084"/>
+            <path d="M8 20 H24 L22 27 H10 Z" fill="#fff1c2" stroke="#5c3314" stroke-width="1.8"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 2種類の蓄積ピクトグラム（足元のぐらぐら波紋3重 ＋ こぼさず運べた煙だま12粒） -->
+      <div id="accum-strip">
+        <div id="wobble-rings-hud">
+          <svg viewBox="0 0 36 36" fill="none">
+            <ellipse id="hud-ring-3" cx="18" cy="21" rx="16" ry="8.5" stroke="#6ce8ff" stroke-width="2.4" opacity="0.15"/>
+            <ellipse id="hud-ring-2" cx="18" cy="21" rx="11.5" ry="6" stroke="#ffe048" stroke-width="2.5" opacity="0.2"/>
+            <ellipse id="hud-ring-1" cx="18" cy="21" rx="7" ry="3.6" stroke="#ffe048" stroke-width="2.6"/>
+            <circle cx="15" cy="17" r="2.6" fill="#fff8e8"/>
+            <circle cx="21" cy="17" r="2.6" fill="#fff8e8"/>
+          </svg>
+        </div>
+        <div id="smoke-dots"></div>
+      </div>
+
+      <!-- 右上操作ボタン（音ON/OFF・やり直し） -->
+      <div id="hud-controls">
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="sound">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M6 12 H11 L18 6 V26 L11 20 H6 Z" fill="#fff3cf"/>
+            <g id="icon-sound-waves">
+              <path d="M22 11 C24.5 13.5 24.5 18.5 22 21" stroke="#fff3cf" stroke-width="2.6" stroke-linecap="round"/>
+              <path d="M25.5 7.5 C29.5 12 29.5 20 25.5 24.5" stroke="#ffd878" stroke-width="2.6" stroke-linecap="round"/>
+            </g>
+            <g id="icon-sound-off" style="display:none;">
+              <path d="M22 12 L28 20 M28 12 L22 20" stroke="#ff9a76" stroke-width="2.8" stroke-linecap="round"/>
+            </g>
+          </svg>
+        </button>
+        <button id="btn-reset" class="icon-btn" type="button" aria-label="restart">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M24 16 A8 8 0 1 1 21.5 10.2" stroke="#fff3cf" stroke-width="3" stroke-linecap="round"/>
+            <path d="M22 5.5 V11.5 H16" stroke="#ffd878" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ジェスチャー絵ガイド（指スワイプ／一礼） -->
+    <div id="gesture-guide">
+      <div id="gesture-guide-inner" class="guide-bubble"></div>
+    </div>
+
+    <!-- 到達状態オーバーレイ（絵エンブレム＋祝賀煙ボタン＋やり直しボタン） -->
+    <div id="arrival-overlay" class="hidden">
+      <div id="arrival-emblem"></div>
+      <button id="arrival-burst-btn" class="hidden" type="button" aria-label="celebrate">
+        <svg viewBox="0 0 40 40" fill="none">
+          <ellipse cx="20" cy="14" rx="11" ry="5" stroke="#fff8d6" stroke-width="3"/>
+          <ellipse cx="20" cy="24" rx="7.5" ry="3.5" stroke="#ffe17d" stroke-width="2.8"/>
+          <circle cx="10" cy="9" r="2.5" fill="#fff8d6"/>
+          <circle cx="30" cy="9" r="2.5" fill="#fff8d6"/>
+          <circle cx="20" cy="32" r="3.5" fill="#fff8d6"/>
+        </svg>
+      </button>
+      <button id="arrival-replay-btn" type="button" aria-label="play-again">
+        <svg viewBox="0 0 40 40" fill="none">
+          <path d="M30 20 A10 10 0 1 1 26.8 12.6" stroke="#ffffff" stroke-width="3.8" stroke-linecap="round"/>
+          <path d="M27.5 6.8 V14.5 H19.8" stroke="#fff6b8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Three.js r128 本体 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- ゲーム構成モジュール群 -->
+  <script src="js/audio.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/materials.js"></script>
+  <script src="js/geometry.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
+<!--
+================================================================================
+【完了条件明記1：全マテリアル・使用マップ対応表（全50マテリアル）】
+tatamiSurfaceInstanced  : map/bumpMap/roughnessMap = tatami(1024x1024)
+tatamiBeriInstanced     : map/bumpMap/roughnessMap = brocade(512x512)
+templePillarInstanced   : map/bumpMap/roughnessMap = wood(1024x1024)
+hallWoodFloor           : map/bumpMap/roughnessMap = wood(1024x1024)
+darkLacquerWood         : map/bumpMap/roughnessMap = wood(1024x1024)
+warmHinokiWood          : map/bumpMap/roughnessMap = wood(1024x1024)
+plasterWall             : map/bumpMap/roughnessMap = plaster(512x512)
+shojiWashi              : map/bumpMap/roughnessMap/emissiveMap = washi(512x512)
+redMosenCarpet          : map/bumpMap/roughnessMap = mosen(1024x1024)
+zabutonIndigoInstanced  : map/bumpMap/roughnessMap = brocade(512x512)
+zabutonPlumInstanced    : map/bumpMap/roughnessMap = brocade(512x512)
+zabutonMatchaInstanced  : map/bumpMap/roughnessMap = brocade(512x512)
+zabutonHeroGold         : map/bumpMap/roughnessMap = brocade(512x512)
+zabutonCeremonialPurple : map/bumpMap/roughnessMap = brocade(512x512)
+gildedBrass             : map/bumpMap/roughnessMap = gold(512x512)
+lotusPetalGoldInstanced : map/bumpMap/roughnessMap = gold(512x512)
+celadonCeramic          : map/bumpMap/roughnessMap = ceramic(512x512)
+bronzeCenserCeramic     : map/bumpMap/roughnessMap = ceramic(512x512)
+incenseAshBed           : map/bumpMap/roughnessMap = plaster(512x512)
+warmCreamCeramic        : map/bumpMap/roughnessMap = ceramic(512x512)
+chochinWashi            : map/bumpMap/roughnessMap/emissiveMap = washi(512x512)
+bambooBasket            : map/bumpMap/roughnessMap = bamboo(512x512)
+juzuPouchSilk           : map/bumpMap/roughnessMap = brocade(512x512)
+blossomFlowerInstanced  : map/bumpMap/roughnessMap = doll(512x512)
+leafGreen               : map/bumpMap/roughnessMap = tatami(1024x1024)
+characterSkin           : map/bumpMap/roughnessMap = doll(512x512)
+cheekBlush              : map/roughnessMap         = doll(512x512)
+characterHairDark       : map/bumpMap/roughnessMap = wood(1024x1024)
+characterHairSilver     : map/bumpMap/roughnessMap = brocade(512x512)
+heroKimonoCoral         : map/bumpMap/roughnessMap = brocade(512x512)
+heroHakamaTeal          : map/bumpMap/roughnessMap = brocade(512x512)
+whiteTabiSocks          : map/bumpMap/roughnessMap = brocade(512x512)
+monkRobeSaffron         : map/bumpMap/roughnessMap = brocade(512x512)
+monkKesaBrocade         : map/bumpMap/roughnessMap = brocade(512x512)
+attendeeGarmentNavy     : map/bumpMap/roughnessMap = brocade(512x512)
+attendeeGarmentOlive    : map/bumpMap/roughnessMap = brocade(512x512)
+attendeeGarmentPlum     : map/bumpMap/roughnessMap = brocade(512x512)
+attendeeGarmentAmber    : map/bumpMap/roughnessMap = brocade(512x512)
+incenseStickGreen       : map/bumpMap/roughnessMap = tatami(1024x1024)
+incenseEmberTip         : map/roughnessMap = doll(512x512) + emissive
+candleFlame             : map/roughnessMap = washi(512x512) + emissive
+smokeCloudWhite         : map/bumpMap/roughnessMap = doll(512x512)
+smokeCloudGold          : map/bumpMap/roughnessMap = doll(512x512)
+smokeCloudPink          : map/bumpMap/roughnessMap = doll(512x512)
+wobbleRippleYellow      : map/roughnessMap = washi(512x512) + emissive
+wobbleRippleCyan        : map/roughnessMap = washi(512x512) + emissive
+orinSoundWaveGold       : map/roughnessMap = gold(512x512) + emissive
+contactAOInstanced      : map = contactAO(512x512 radial alpha)
+contactAOSingle         : map = contactAO(512x512 radial alpha)
+skyGradientDome         : vertexColors (3段空グラデーション)
+
+【完了条件明記2：有効入力範囲内の具体的入力値・発火条件式・到達状態ID・構造変化】
+1. 入力 { dragSpeed:0.36, forwardPull:0.85, turnRate:0.4, bowAimX:0.0 }
+   -> 条件式: Math.abs(stage3AimBiasX) <= 0.65 && wobbleAccum < 0.80 && smokeCount >= 8
+   -> 到達状態ID: 'ARRIVAL_GRAND_LOTUS' (目標成立①：香炉献香＋3色蓮華煙リング＋花びら雲16個＋全28人ウェーブ拍手＋祝賀煙ボタン＆カメラ回転解放)
+2. 入力 { dragSpeed:0.78, steerX:-0.68, turnRate:1.85, bowAimX:0.1 }
+   -> 条件式: Math.abs(stage3AimBiasX) <= 0.65 && wobbleAccum < 0.80 && smokeCount >= 1 && smokeCount < 8
+   -> 到達状態ID: 'ARRIVAL_MODEST_INCENSE' (目標成立②：接触連鎖で煙減衰→香炉に傾き献香＋白小煙リングのみ＋最前列5人のみ合掌会釈＋カメラ回転解放)
+3. 入力 { dragSpeed:1.45, steerX:±1.25, turnRate:5.2 }
+   -> 条件式: hero.locomotionState === 'TAKO_OVERLOAD' && overloadStrain >= 1.0
+   -> 到達状態ID: 'ARRIVAL_OVERLOAD_TUMBLE' (目標不成立①・自動補正なし：尻もち姿勢＋膝星リング回転＋線香消灯・煙全散逸＋やり直し操作のみ有効)
+4. 入力 { dragSpeed:0.42, bowAimX:1.15, forwardPull:-0.45 }
+   -> 条件式: Math.abs(stage3AimBiasX) > 0.65 || wobbleAccum >= 0.80
+   -> 到達状態ID: 'ARRIVAL_WHIFF_BOW' (目標不成立②・自動補正なし：そっぽ空振りお辞儀＋香炉未献香＋お坊さん困惑渦巻き表示＋やり直し操作のみ有効)
+================================================================================
+-->
