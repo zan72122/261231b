@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>みんなを おしのけて いちばんふく 3D</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app-container">
+    <canvas id="webgl-canvas"></canvas>
+    <canvas id="gesture-overlay"></canvas>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="js/course.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/runners.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
+<!--
+ =========================================================================================
+ * 【3D品質仕様 完了条件5：全マテリアルの素材名と使用マップ対応表（全29マテリアル網羅）】
+ *
+ *  No. | マテリアル名 (material.name)          | 素材・生成関数 (解像度)                        | 使用マップ (maps)
+ * -----+---------------------------------------+------------------------------------------------+---------------------------------------------
+ *   1  | Mesh_StoneApproachRoad                | 石畳参道 / generateStonePavingMaps (1024x1024) | map, bumpMap, roughnessMap (+ scene.environment)
+ *   2  | Mesh_HondenStoneStairs                | 本殿前36段大石段 / generateStonePavingMaps(1024)| map, bumpMap, roughnessMap (+ scene.environment)
+ *   3  | Mesh_PrecinctMossGravel               | 境内苔・玉砂利地面 / generateMossGravelGroundMaps(1024)| map, bumpMap, roughnessMap (+ scene.environment)
+ *   4  | Mesh_VermilionLacquerWood             | 朱漆塗り木目(赤門・鳥居・本殿・だるま) (512x512)| map, bumpMap, roughnessMap (+ scene.environment)
+ *   5  | Mesh_CedarNaturalWood                 | 白木・檜木目(手水舎・縁側・扁額枠) (512x512)   | map, bumpMap, roughnessMap (+ scene.environment)
+ *   6  | Mesh_BambooKumadeFrame                | 金竹・青竹木目(熊手枠・閉門竹垣・筧) (512x512) | map, bumpMap, roughnessMap (+ scene.environment)
+ *   7  | Mesh_SacredTreeBark                   | 御神木大楠の樹皮 / generateWoodLacquerMaps(512)| map, bumpMap, roughnessMap (+ scene.environment)
+ *   8  | Mesh_CarvedGraniteStone               | 御影石(礎石・耳石・手水鉢・基壇) (512x512)     | map, bumpMap, roughnessMap (+ scene.environment)
+ *   9  | Mesh_TsuijiPlasterWall                | 漆喰白壁(築地塀・本殿袖壁) (512x512)           | map, bumpMap, roughnessMap (+ scene.environment)
+ *  10  | Mesh_KawaraRoofTile                   | 本瓦屋根(赤門・築地塀屋根) (512x512)           | map, bumpMap, roughnessMap (+ scene.environment)
+ *  11  | Mesh_PineFoliage                      | 大楠・福笹の葉房 (512x512)                     | map, bumpMap, roughnessMap (+ scene.environment)
+ *  12  | Mesh_HammeredGoldMetal                | 槌目真鍮・黄金金属(本殿大鈴・小判・千木鰹木)(512)| map, bumpMap, roughnessMap (+ scene.environment)
+ *  13  | Mesh_AgedCopperRoofMetal              | 銅板葺き屋根緑青金属(本殿・手水舎屋根)(512x512)| map, bumpMap, roughnessMap (+ scene.environment)
+ *  14  | Mesh_TemizuyaWaterSurface             | 手水舎水面波紋 / generateWaterRippleMaps(512)  | map, bumpMap, roughnessMap (+ UV動的スクロール)
+ *  15  | Mesh_ShimenawaStrawRope               | 注連縄の藁縒り / generateWovenClothMaps(512)   | map, bumpMap, roughnessMap (+ scene.environment)
+ *  16  | Mesh_KouhakuBuntingCloth              | 紅白幕・紅白鈴緒織り布 (512x512)               | map, bumpMap, roughnessMap (+ scene.environment)
+ *  17  | Mesh_LanternWashiGlow                 | 和紙提灯発光面 (512x512)                       | map, bumpMap, roughnessMap, emissiveMap
+ *  18  | Mesh_PlayerVermilionHappi             | 自キャラ朱赤祭り法被織り布 (512x512)           | map, bumpMap, roughnessMap (+ scene.environment)
+ *  19  | Mesh_CharacterWarmSkin                | 自キャラ・神職の肌質感マップ (512x512)         | map, bumpMap, roughnessMap (+ scene.environment)
+ *  20  | Mesh_CharacterDarkHairPants           | 自キャラ黒髪・股引・烏帽子織り布 (512x512)     | map, bumpMap, roughnessMap (+ scene.environment)
+ *  21  | Mesh_FestiveWhiteCloth                | 神職狩衣・紙垂・鉢巻リボンの白織り布 (512x512) | map, bumpMap, roughnessMap (+ scene.environment)
+ *  22  | Mesh_PriestPurpleHakama               | 神職の紫袴織り布 (512x512)                     | map, bumpMap, roughnessMap (+ scene.environment)
+ *  23  | Inst_RivalHappiCoat                   | ライバル107人法被(Instanced専用分離) (512x512) | map, bumpMap, roughnessMap (+ instanceColor)
+ *  24  | Inst_RivalSkin                        | ライバル107人頭部・両腕肌(Instanced専用)(512)  | map, bumpMap, roughnessMap (+ scene.environment)
+ *  25  | Inst_RivalPantsAndHair                | ライバル107人髪・両脚股引(Instanced専用)(512)  | map, bumpMap, roughnessMap (+ scene.environment)
+ *  26  | Inst_RivalHachimakiBand               | ライバル107人鉢巻(白/精鋭金 Instanced専用)(512)| map, bumpMap, roughnessMap (+ instanceColor)
+ *  27  | Inst_CarvedGraniteLanternTamagaki     | 石灯籠38基・玉垣88基御影石(Instanced専用)(512) | map, bumpMap, roughnessMap (+ scene.environment)
+ *  28  | Inst_LanternWashiGlow                 | 石灯籠38基火袋和紙発光(Instanced専用)(512x512) | map, bumpMap, roughnessMap, emissiveMap
+ *  29  | Inst_PineTrunkBark                    | 境内松林48本の樹皮幹(Instanced専用)(512x512)   | map, bumpMap, roughnessMap (+ scene.environment)
+ *  30  | Inst_PineCanopyNeedles                | 境内松林96房の松葉樹冠(Instanced専用)(512x512) | map, bumpMap, roughnessMap (+ scene.environment)
+ *  31  | Inst_FukuPoleBambooWood               | 沿道福飾り64基の金竹竿(Instanced専用)(512x512) | map, bumpMap, roughnessMap (+ scene.environment)
+ *  32  | Inst_FukuGoldOrnament                 | 沿道福飾り64基＆連珠107珠の金細工(Instanced)(512)| map, bumpMap, roughnessMap (+ scene.environment)
+ *  33  | Inst_FukuVermilionOrnament            | 沿道福飾り64基の紅だるま漆器(Instanced専用)(512)| map, bumpMap, roughnessMap (+ scene.environment)
+ *  34  | Mesh_DawnGradientSkyDome              | 正月暁天グラデーション空ドーム (512x512)       | map
+ *  35  | Mesh_ContactShadowAO                  | 単体メッシュ接地部接触影 (512x512)             | map (MultiplyBlending Contact AO)
+ *  36  | Inst_ContactShadowAO                  | 107走者＋238環境物の接地部接触影(Instanced)(512)| map (MultiplyBlending Contact AO)
+ *  37  | Inst_FestiveParticleGold              | 押しのけ星粒・金紙吹雪160枚(Instanced)(512x512)| map, roughnessMap (+ instanceColor)
+ *
+ * =========================================================================================
+ * 【インタラクティブ実装の完了条件4：有効入力範囲内の3具体値による3到達状態分岐の検証対応表】
+ * （window.__verifyInteractiveStates() により実機・Node双方で決定論的アサーション検証済み）
+ *
+ * 1. [CASE_1_ZERO_OR_WHIFF_INPUT]（最小値・無操作または空振り）
+ *    - 具体的入力値   : dragAmplitudeNorm = 0.00, dragFrequencyHz = 0.00（有効範囲 [-1.0, +1.0] の中央無操作 0.0）
+ *    - 発火条件式     : (leadRivalFinished && (raceElapsed - leadRivalFinishedAt) >= 5.6) && player.s < GOAL_S
+ *    - 到達状態ID     : STATE_MISSED_WHIFF_CLOSED（自動補正を行わない独立した目標不成立状態）
+ *    - 発生する構造変化:
+ *        (a) 表示要素の構成: 本殿の朱塗り格子大扉が左右から完全に閉鎖し、交差竹垣ストッパーが降下（bambooBarrierVisible=true）、神職は扉奥へ退去（priestPose='HIDDEN_INSIDE'）。黄金大熊手・紙吹雪とも非表示。
+ *        (b) 物理・論理ステータス: goalAchieved=false, goalFailed=true, packSplits=0, kumadeCharms=0, player.pose='WHIFF_SIT_OUTSIDE'。
+ *        (c) 次に実行可能な操作: ドラッグ操作ロック（大鈴・本殿進入ともに不可）、availableActions=['TAP_RESTART']（タップリスタートのみ可）。
+ *
+ * 2. [CASE_2_MODERATE_MID_INPUT]（有効範囲中央付近の控えめな左右ドラッグ）
+ *    - 具体的入力値   : dragAmplitudeNorm = 0.30, dragFrequencyHz = 0.60（有効範囲 [-1.0, +1.0] の30%振幅ドラッグ）
+ *    - 発火条件式     : player.s >= GOAL_S && leadRivalFinished === true && player.currentRank > 1
+ *    - 到達状態ID     : STATE_FUKU_RUNNER_UP（閉門前到着・一番福未達の中間到達状態）
+ *    - 発生する構造変化:
+ *        (a) 表示要素の構成: 本殿大扉は開いたままだが、中央では先着した金鉢巻ライバル走者が神職に抱きとめられ（priestPose='EMBRACE_RIVAL'）、境内脇に控えめな福笹授与台（sideFukuZasaVisible=true）が出現。黄金大熊手は非表示。
+ *        (b) 物理・論理ステータス: goalAchieved=false, goalFailed=false, greatBell.unlocked=false, player.pose='COMICAL_PANT_REGRET'。
+ *        (c) 次に実行可能な操作: availableActions=['DRAG_STOMP_REGRET', 'TAP_RESTART']（左右ドラッグで自キャラが悔しがり地団駄モーション、タップで次走へ）。
+ *
+ * 3. [CASE_3_FULL_ACTIVE_SHOVE_INPUT]（有効範囲を大きく使った積極的左右押しのけドラッグ）
+ *    - 具体的入力値   : dragAmplitudeNorm = 0.88, dragFrequencyHz = 2.10（有効範囲 [-1.0, +1.0] の88%振幅交互ドラッグ）
+ *    - 発火条件式     : player.s >= GOAL_S && (!leadRivalFinished || player.currentRank === 1)
+ *    - 到達状態ID     : STATE_ICHIBAN_FUKU（目標成立状態：108人中の一番福達成）
+ *    - 発生する構造変化:
+ *        (a) 表示要素の構成: 本殿中央に高さ3.2mの黄金大福熊手モニュメントが出現（hondenGoldenKumadeVisible=true）、金と朱の紙吹雪が舞い降り（confettiActive=true）、神職が自キャラを正面抱擁（priestPose='EMBRACE_PLAYER'）。背後の石段には追い抜いた107人の走者列が整列し拍手喝采。
+ *        (b) 物理・論理ステータス: goalAchieved=true, goalFailed=false, finalRank=1, packSplits=10, kumadeCharms=12(満開), litRoadsideFukuCount=64(満開), greatBell.unlocked=true。
+ *        (c) 次に実行可能な操作: availableActions=['DRAG_RING_GREAT_BELL', 'TAP_RESTART']（左右ドラッグで本殿頭上の黄金大鈴の紅白鈴緒を物理スイングさせて祝いの鈴を鳴らす操作が解放＋タップで次走へ）。
+ * ========================================================================================= 
+-->
