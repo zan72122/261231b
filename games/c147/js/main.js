@@ -1,6 +1,7 @@
 /**
  * 『でこぼこみちの いしなおし』(Dekoboko Michi 3D)
- * Three.js r128 Main Scene, Dynamic Perspective Camera, Touch/Drag/Tap Interaction & Verification Hook
+ * Three.js r128 Main Scene, Raking Sunlight & Tight Shadows, Verified Full-Depth Camera Framing,
+ * Touch/Drag/Tap Interaction & Deterministic State Verification Hook.
  */
 (function () {
   'use strict';
@@ -27,7 +28,7 @@
 
   var audio = A.createAudioEngine();
 
-  // Three.js r128 レンダラー初期化（白飛ばし防止 ACESFilmicToneMapping + リアルソフトシャドウ）
+  // Three.js r128 レンダラー初期化（sRGBパイプライン較正済み ACESFilmic 露出 0.90 ＋ 高精度ソフトシャドウ）
   var renderer = new THREE.WebGLRenderer({
     canvas: canvas,
     antialias: true,
@@ -37,39 +38,41 @@
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.02;
+  renderer.toneMappingExposure = 0.90;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   var scene = new THREE.Scene();
-  // 遠景フォグで14.4mの通りの奥行きを演出
-  scene.fog = new THREE.Fog(0xc6dec4, 11.5, 36.0);
+  // アーチ門(z=-15.4m)と花市場広場(z=-18.8m)が開始画面から鮮明に見通せ、遠景3層山並みに空気遠近がかかるフォグ設定
+  scene.fog = new THREE.Fog(0xd4e2d2, 22.0, 56.0);
   scene.environment = T.createProceduralEnvironment(renderer);
 
-  // 本物の透視投影カメラ（操作・進行に応じて位置・注視点・遠近が動的に変化する）
-  var camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.12, 85);
-  camera.position.set(0, 3.15, 3.10);
+  // 検証済み透視投影カメラ（手前の花荷車・操作対象の石・道の先の花市場アーチ広場と青空を同時かつ非干渉で収める）
+  var camera = new THREE.PerspectiveCamera(53, window.innerWidth / window.innerHeight, 0.12, 95);
+  camera.position.set(0.26, 3.08, 5.20);
+  camera.lookAt(0.0, -0.14, -2.35);
 
   // 空グラデーションドーム
   var skyDome = G.createSkyGradientDome();
   scene.add(skyDome);
 
-  // 照明（太陽光シャドウ＋空地バウンス光）
-  var hemiLight = new THREE.HemisphereLight(0xd9eeff, 0x4b6335, 0.62);
+  // 斜光ライティング（下向き面・穴底・木陰をしっかり締め、浮いた石から高さ約1.4倍の鋭い落ち影を伸ばす）
+  var hemiLight = new THREE.HemisphereLight(0x8cb8e8, 0x261f18, 0.28);
   scene.add(hemiLight);
 
-  var sunLight = new THREE.DirectionalLight(0xfff1d6, 1.18);
-  sunLight.position.set(5.5, 9.5, 5.0);
+  var sunLight = new THREE.DirectionalLight(0xffe6bd, 1.85);
+  sunLight.position.set(-7.2, 5.4, -0.15);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.width = 2048;
   sunLight.shadow.mapSize.height = 2048;
-  sunLight.shadow.camera.near = 1.0;
-  sunLight.shadow.camera.far = 28.0;
-  sunLight.shadow.camera.left = -5.5;
-  sunLight.shadow.camera.right = 5.5;
-  sunLight.shadow.camera.top = 6.5;
-  sunLight.shadow.camera.bottom = -6.5;
-  sunLight.shadow.bias = -0.0006;
+  sunLight.shadow.camera.near = 0.5;
+  sunLight.shadow.camera.far = 21.0;
+  sunLight.shadow.camera.left = -5.0;
+  sunLight.shadow.camera.right = 5.0;
+  sunLight.shadow.camera.top = 5.6;
+  sunLight.shadow.camera.bottom = -5.6;
+  sunLight.shadow.bias = -0.00012;
+  sunLight.shadow.normalBias = 0.014;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
@@ -84,19 +87,20 @@
   var socketVisuals = [];
   var particles = [];
   var seamWaves = [];
+  var finalePlazaBurstDone = false;
 
-  // 共有エフェクトジオメトリ
-  var dropletGeo = new THREE.SphereGeometry(0.024, 16, 12);
-  var sandParticleGeo = new THREE.SphereGeometry(0.018, 10, 8);
-  var petalParticleGeo = new THREE.SphereGeometry(0.032, 12, 10);
-  var pebbleDynamicGeo = new THREE.SphereGeometry(0.034, 14, 10);
-  var ringGuideGeo = new THREE.TorusGeometry(0.22, 0.016, 12, 32);
+  // 共有エフェクトジオメトリ（素の球体花びら・小石を廃止し立体造形ジオメトリを使用）
+  var dropletGeo = new THREE.SphereGeometry(0.022, 12, 10);
+  var sandParticleGeo = G.createDeformedPebbleGeometry(0.017, 11);
+  var petalParticleGeo = G.createSinglePetalGeometry();
+  var pebbleDynamicGeo = G.createDeformedPebbleGeometry(0.032, 5);
+  var ringGuideGeo = new THREE.TorusGeometry(0.22, 0.015, 12, 32);
   ringGuideGeo.rotateX(Math.PI * 0.5);
 
-  // カメラ制御変数（ドラッグ追従・背景オービット・タップ衝撃・フィナーレ俯瞰）
+  // カメラ制御変数
   var camFocus = {
-    pos: new THREE.Vector3(0, 3.15, 3.10),
-    look: new THREE.Vector3(0, -0.05, -0.25),
+    pos: new THREE.Vector3(0.26, 3.08, 5.20),
+    look: new THREE.Vector3(0.0, -0.14, -2.35),
     dragParallaxX: 0,
     dragParallaxZ: 0,
     orbitYawOffset: 0,
@@ -109,7 +113,7 @@
   var pointerState = {
     active: false,
     pointerId: null,
-    mode: 'NONE', // 'DRAG_OLD' | 'DRAG_NEW' | 'TAMP_CANDIDATE' | 'CAMERA_PEEK'
+    mode: 'NONE',
     socketId: -1,
     startClientX: 0,
     startClientY: 0,
@@ -161,19 +165,18 @@
   }
 
   /**
-   * パーティクル生成（水しぶき 20〜30cm / 砂煙 / 祝福の花びら / 転がる小石）
+   * パーティクル生成（水しぶき 20〜30cm / 砂煙 / 祝福の立体花びら / 転がる自然小石）
    */
   function spawnBurstParticles(kind, originX, originY, originZ, count) {
     for (var i = 0; i < count; i++) {
       var ang = (i / count) * Math.PI * 2 + Math.random() * 0.5;
       var spd = (kind === 'WATER') ? (0.35 + Math.random() * 0.45)
               : (kind === 'PEBBLE') ? (0.55 + Math.random() * 0.55)
-              : (kind === 'PETAL') ? (0.25 + Math.random() * 0.65)
+              : (kind === 'PETAL') ? (0.28 + Math.random() * 0.72)
               : (0.28 + Math.random() * 0.42);
-      // 水しぶきは 20〜30cm (vy ≈ 2.0〜2.45 m/s under g=9.8 -> peak h = v^2/(2g) ≈ 0.21〜0.30m)
       var vy = (kind === 'WATER') ? (2.02 + Math.random() * 0.40)
              : (kind === 'PEBBLE') ? (1.45 + Math.random() * 0.45)
-             : (kind === 'PETAL') ? (1.15 + Math.random() * 0.85)
+             : (kind === 'PETAL') ? (1.20 + Math.random() * 0.90)
              : (0.85 + Math.random() * 0.45);
 
       var geo = (kind === 'WATER') ? dropletGeo
@@ -187,14 +190,12 @@
 
       var mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(
-        originX + (Math.random() - 0.5) * 0.10,
+        originX + (Math.random() - 0.5) * 0.12,
         originY,
-        originZ + (Math.random() - 0.5) * 0.10
+        originZ + (Math.random() - 0.5) * 0.12
       );
       if (kind === 'PETAL') {
-        mesh.scale.set(1.2, 0.35, 0.9);
-      } else if (kind === 'PEBBLE') {
-        mesh.scale.set(1.0, 0.65, 0.85);
+        mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
       }
       mesh.castShadow = (kind === 'PEBBLE');
       worldRoot.add(mesh);
@@ -205,9 +206,11 @@
         vx: Math.cos(ang) * spd,
         vy: vy,
         vz: Math.sin(ang) * spd,
-        gravity: (kind === 'PETAL') ? 1.8 : 9.6,
+        spinX: (Math.random() - 0.5) * 7,
+        spinZ: (Math.random() - 0.5) * 7,
+        gravity: (kind === 'PETAL') ? 1.75 : 9.6,
         age: 0,
-        maxAge: (kind === 'PETAL') ? 1.8 : (kind === 'PEBBLE' ? 1.25 : 0.68)
+        maxAge: (kind === 'PETAL') ? 1.95 : (kind === 'PEBBLE' ? 1.25 : 0.68)
       });
     }
   }
@@ -230,7 +233,7 @@
   }
 
   /**
-   * 縁乗り制約違反（STATE_RIM_PERCHED_MISPLACED）時に石から穴へ伸びる3D誘導アーチを更新
+   * 縁乗り制約違反（STATE_RIM_PERCHED_MISPLACED）時に石から穴へ伸びる3D誘導アーチを構築
    */
   function buildRimHintArcMesh(fromX, fromZ, toX, toZ) {
     var midX = (fromX + toX) * 0.5;
@@ -245,7 +248,7 @@
   }
 
   /**
-   * 全3段階・8区画・37個の舗石とギミックの3Dシーン一式を構築／リセット
+   * 全3段階・8区画・37個の舗石と花市場広場までの3Dワールド一式を構築／リセット
    */
   function buildGameWorld() {
     if (worldRoot) {
@@ -258,22 +261,27 @@
     socketVisuals = [];
     particles = [];
     seamWaves = [];
+    finalePlazaBurstDone = false;
 
-    // 街並み環境・背景石畳・街灯・ガーランド構築
+    // 街並み環境・暗色目地床・3種背景石畳・石垣＆木柵・並木・六角街灯・ガーランド・コテージ・歓迎アーチ広場を構築
     envRefs = G.buildStreetEnvironment(worldRoot, gameState, mats);
 
-    // 連鎖で前進するお花の荷車
+    // 主役のお花の荷車（mechanics.js の論理座標 z=1.15 は変更せず、視覚待機オフセット +0.95 -> z=+2.10m に配置）
     flowerCartRefs = G.createFlowerCartGroup(mats);
-    flowerCartRefs.group.position.set(0, 0.0, gameState.flowerCart.z);
+    flowerCartRefs.group.position.set(0, 0.0, gameState.flowerCart.z + 0.95);
     worldRoot.add(flowerCartRefs.group);
 
-    // 37個の対象穴・古い浮いた舗石・新しい舗石・接触影・水・虫を構築
+    // 37個の掘り込み穴ライナー・欠け風化古石・蜂蜜色新石・二重接地影・水・コミカルな虫を構築
     for (var i = 0; i < gameState.sockets.length; i++) {
       var sk = gameState.sockets[i];
-      var stoneGeo = G.getBeveledStoneGeometry(sk.spec.w, sk.spec.d, sk.spec.h);
 
-      // 古い浮いた石 Mesh
-      var oldMesh = new THREE.Mesh(stoneGeo, mats.matOldStoneMesh);
+      // 暗い4面内壁＋湿潤砂床＋内側AO＋めくれ土塊・苔リム
+      var cavityRefs = G.createSocketCavityGroup(sk, mats);
+      worldRoot.add(cavityRefs.group);
+
+      // 専用ダメージ欠け形状の冷暗色古い舗石 Mesh ＋ 下端付着の苔・黒土塊
+      var oldStoneGeo = G.getWeatheredOldStoneGeometry(sk.spec.w, sk.spec.d, sk.spec.h, sk.id % 4);
+      var oldMesh = new THREE.Mesh(oldStoneGeo, mats.matOldStoneMesh);
       oldMesh.castShadow = true;
       oldMesh.receiveShadow = true;
       oldMesh.userData = { socketId: sk.id, role: 'OLD_STONE' };
@@ -282,18 +290,20 @@
       var tiltRad = sk.initialTiltDeg * Math.PI / 180;
       oldMesh.rotation.set(
         Math.cos(sk.tiltAxisAngle) * tiltRad,
-        ((sk.id * 19) % 7 - 3) * 0.015,
+        ((sk.id * 19) % 7 - 3) * 0.018,
         Math.sin(sk.tiltAxisAngle) * tiltRad
       );
+      G.addOldStoneClingingMoss(oldMesh, sk, mats);
       worldRoot.add(oldMesh);
 
-      var oldAO = G.createContactAOMesh(mats.matContactAOMesh, sk.spec.w * 1.24, sk.spec.d * 1.24, 0.003);
+      var oldAO = G.createContactAOMesh(mats.matContactAOMesh, sk.spec.w * 1.28, sk.spec.d * 1.28, 0.003);
       oldAO.position.x = sk.x;
       oldAO.position.z = sk.z;
       worldRoot.add(oldAO);
 
-      // 新しい舗石 Mesh（古い石を外した瞬間にポコンと出現する）
-      var newMesh = new THREE.Mesh(stoneGeo, mats.matNewStoneMesh);
+      // 新しい蜂蜜色面取り舗石 Mesh
+      var newStoneGeo = G.getBeveledStoneGeometry(sk.spec.w, sk.spec.d, sk.spec.h);
+      var newMesh = new THREE.Mesh(newStoneGeo, mats.matNewStoneMesh);
       newMesh.castShadow = true;
       newMesh.receiveShadow = true;
       newMesh.visible = false;
@@ -301,7 +311,7 @@
       newMesh.position.set(sk.supplyHomeX, sk.spec.h * 0.5 + 0.02, sk.supplyHomeZ);
       worldRoot.add(newMesh);
 
-      var newAO = G.createContactAOMesh(mats.matContactAOMesh, sk.spec.w * 1.22, sk.spec.d * 1.22, 0.003);
+      var newAO = G.createContactAOMesh(mats.matContactAOMesh, sk.spec.w * 1.24, sk.spec.d * 1.24, 0.003);
       newAO.visible = false;
       worldRoot.add(newAO);
 
@@ -311,8 +321,8 @@
       socketRing.visible = false;
       worldRoot.add(socketRing);
 
-      // 道外芝生落下時の芝生クローバーリングマーカー
-      var turfRing = new THREE.Mesh(ringGuideGeo, mats.matGrassGroundMesh);
+      // 道外芝生落下時の芝生凹みリングマーカー
+      var turfRing = new THREE.Mesh(ringGuideGeo, mats.matJointEarthMesh);
       turfRing.visible = false;
       worldRoot.add(turfRing);
 
@@ -320,17 +330,17 @@
       var waterMesh = null;
       if (sk.underneathType === 'WATER') {
         var wGeo = new THREE.CylinderGeometry(
-          Math.min(sk.spec.w, sk.spec.d) * 0.40,
-          Math.min(sk.spec.w, sk.spec.d) * 0.36,
+          Math.min(sk.spec.w, sk.spec.d) * 0.42,
+          Math.min(sk.spec.w, sk.spec.d) * 0.38,
           0.018,
           24
         );
         waterMesh = new THREE.Mesh(wGeo, mats.matWaterPoolMesh);
-        waterMesh.position.set(sk.x, -0.044, sk.z);
+        waterMesh.position.set(sk.x, -0.043, sk.z);
         worldRoot.add(waterMesh);
       }
 
-      // 第3段階：コミカルな虫と退避先の道端のお花
+      // 第3段階：コミカルな虫と退避先の道端3輪立体花クラスター（素の球体を廃止）
       var bugMesh = null;
       var targetFlowerMesh = null;
       if (sk.bugEntity) {
@@ -339,16 +349,18 @@
         bugMesh.visible = false;
         worldRoot.add(bugMesh);
 
-        var flGeo = new THREE.SphereGeometry(0.085, 16, 14);
-        targetFlowerMesh = new THREE.Mesh(flGeo, mats.matFlowerPetalMesh);
-        targetFlowerMesh.position.set(sk.bugEntity.targetFlowerX, 0.065, sk.bugEntity.targetFlowerZ);
-        targetFlowerMesh.scale.set(1.2, 0.55, 1.2);
-        targetFlowerMesh.castShadow = true;
+        var tfX = sk.bugEntity.targetFlowerX;
+        var tfZ = sk.bugEntity.targetFlowerZ;
+        var tfY = G.getTurfElevation(tfX, tfZ);
+        targetFlowerMesh = G.createTargetFlowerCluster(sk.id, mats);
+        targetFlowerMesh.position.set(tfX, tfY, tfZ);
         worldRoot.add(targetFlowerMesh);
       }
 
       socketVisuals.push({
         socket: sk,
+        cavityGroup: cavityRefs.group,
+        rimClodsGroup: cavityRefs.rimClodsGroup,
         oldMesh: oldMesh,
         oldAO: oldAO,
         newMesh: newMesh,
@@ -360,8 +372,7 @@
         bugMesh: bugMesh,
         targetFlowerMesh: targetFlowerMesh,
 
-        // 補間アニメーション状態
-        oldPileFlight: null,   // { t, dur, sx, sy, sz, tx, ty, tz, sRotY, tRotY, tRotZ }
+        oldPileFlight: null,
         newPopScale: 0,
         newTargetX: sk.supplyHomeX,
         newTargetY: sk.spec.h * 0.5,
@@ -375,11 +386,13 @@
       });
     }
 
-    camFocus.pos.set(0, 3.15, 3.10);
-    camFocus.look.set(0, -0.05, -0.25);
+    camFocus.pos.set(0.26, 3.08, 5.20);
+    camFocus.look.set(0.0, -0.14, -2.35);
     camFocus.orbitYawOffset = 0;
     camFocus.orbitPitchOffset = 0;
     camFocus.finaleTimer = 0;
+    camera.position.copy(camFocus.pos);
+    camera.lookAt(camFocus.look);
 
     updateWordlessHUD();
     lastInteractionTime = performance.now();
@@ -414,7 +427,6 @@
     for (var i = 0; i < socketVisuals.length; i++) {
       var sv = socketVisuals[i];
       var sk = sv.socket;
-      // アクティブ区画およびその隣接未完了石を操作対象にする
       if (sk.sectionIndex > gameState.activeSectionIndex + 1) continue;
       if (sk.state === M.STONE_STATES.RAISED_CROOKED || sk.state === M.STONE_STATES.SLIP_BACK_CROOKED) {
         candidateMeshes.push(sv.oldMesh);
@@ -436,7 +448,6 @@
       };
     }
 
-    // 指の当たり判定を少し広げて近傍の操作可能な石を拾う
     var gp = screenToGround(clientX, clientY, 0.06);
     var best = null;
     var bestDist = Infinity;
@@ -472,8 +483,8 @@
     audio.playPopExtract();
     spawnBurstParticles('SAND', sk.x, 0.02, sk.z, 10);
 
-    // 古い石が脇の石積みの山へ放物線で飛んで積み上がる
     var slot = evalResult.pileSlot;
+    var turfOff = G.getTurfElevation(slot.x, slot.z) + 0.01;
     sv.oldPileFlight = {
       t: 0,
       dur: 0.42,
@@ -481,7 +492,7 @@
       sy: sv.oldMesh.position.y,
       sz: sv.oldMesh.position.z,
       tx: slot.x,
-      ty: slot.y,
+      ty: slot.y + turfOff,
       tz: slot.z,
       sRotX: sv.oldMesh.rotation.x,
       sRotY: sv.oldMesh.rotation.y,
@@ -490,18 +501,15 @@
       tRotZ: slot.rotZ
     };
 
-    // 第2段階：小石がコロッと脇へ跳ねる
     if (sk.underneathType === 'PEBBLES') {
       spawnBurstParticles('PEBBLE', sk.x, -0.01, sk.z, 3);
     }
 
-    // 第3段階：水たまりから 20〜30cm のコミカルな水しぶきが上がる
     if (sk.underneathType === 'WATER') {
       audio.playWaterSplash();
       spawnBurstParticles('WATER', sk.x, -0.01, sk.z, 14);
     }
 
-    // 第3段階：まん丸で可愛いダンゴムシ／テントウムシがポヨンと飛び出し草花へトコトコ走る (0.8〜1.2秒)
     if (sk.bugEntity && sv.bugMesh) {
       audio.playBugBoing();
       sv.bugMesh.visible = true;
@@ -511,7 +519,6 @@
       sv.bugArcHeight = 0.14;
     }
 
-    // 新しい舗石がすぐ脇にポコンとポップアップ
     sv.newMesh.visible = true;
     sv.newAO.visible = true;
     sv.newPopScale = 0.05;
@@ -535,13 +542,11 @@
     sv.turfRing.visible = false;
 
     if (evalResult.reachedStateId === M.STONE_STATES.PROUD_ALIGNED) {
-      // 目標成立①：磁石のようにカポッと枠に吸い込まれ仮収まり
       audio.playSnapSeat();
       spawnBurstParticles('SAND', sk.x, 0.02, sk.z, 7);
       sv.tampBounce = 1.0;
       sv.socketRing.visible = true;
 
-      // 虫がまだ穴の中にいた場合の「ぷいん！」安全退避
       if (evalResult.chainEvents && evalResult.chainEvents.length > 0 && sv.bugMesh) {
         audio.playBugBoing();
         sv.bugStartX = sv.bugMesh.position.x;
@@ -550,18 +555,17 @@
         sv.bugArcHeight = 0.28;
       }
     } else if (evalResult.reachedStateId === M.STONE_STATES.RIM_PERCHED_MISPLACED) {
-      // 目標不成立①（自動補正なし）：周囲の石畳に乗り上げて傾いたまま静止し、穴への3D誘導アーチを表示
       audio.playRimPerch();
       sv.wobblePulse = 1.0;
       sv.socketRing.visible = true;
       sv.rimHintArc = buildRimHintArcMesh(sk.newStoneX, sk.newStoneZ, sk.x, sk.z);
       worldRoot.add(sv.rimHintArc);
     } else if (evalResult.reachedStateId === M.STONE_STATES.OFFROAD_TURF_DROPPED) {
-      // 目標不成立②（自動補正なし）：道外の芝生に落ちて草輪マーカーが出現
       audio.playTurfDrop();
-      spawnBurstParticles('SAND', sk.newStoneX, 0.03, sk.newStoneZ, 6);
-      sv.turfRing.position.set(sk.newStoneX, 0.015, sk.newStoneZ);
-      sv.turfRing.scale.set(sk.spec.w * 2.4, sk.spec.d * 2.4, 1);
+      var dropY = G.getTurfElevation(sk.newStoneX, sk.newStoneZ);
+      spawnBurstParticles('SAND', sk.newStoneX, dropY + 0.03, sk.newStoneZ, 6);
+      sv.turfRing.position.set(sk.newStoneX, dropY + 0.014, sk.newStoneZ);
+      sv.turfRing.scale.set(sk.spec.w * 2.3, sk.spec.d * 2.3, 1);
       sv.turfRing.visible = true;
       sv.socketRing.visible = true;
     }
@@ -574,14 +578,12 @@
     var sk = sv.socket;
     if (!tapResult.accepted) {
       if (tapResult.wobbleFeedback) {
-        // 穴の外（縁乗りや芝生上）で叩いた場合は沈まず「コツン」と傾き揺れだけ返る
         audio.playRimPerch();
         sv.wobblePulse = 1.0;
       }
       return;
     }
 
-    // カメラにも心地よい微細タップ衝撃を入れて3D手応えを強調
     camFocus.tapPunchY = -0.045;
     sv.tampBounce = 1.0;
 
@@ -596,9 +598,12 @@
       return;
     }
 
-    // ピタッと段差0cmで面一ロック！
+    // ピタッと段差0cmで面一ロック（めくれ土塊リムを目地に沈めて非表示にする）
     audio.playFlushLock();
     sv.socketRing.visible = false;
+    if (sv.rimClodsGroup) {
+      sv.rimClodsGroup.visible = false;
+    }
     spawnSeamWave(sk.x, sk.z, Math.max(sk.spec.w, sk.spec.d) * 3.2, false);
 
     if (tapResult.sectionCompletedNow) {
@@ -614,8 +619,9 @@
           audio.playFinaleFanfare();
         }, 450);
         for (var f = 0; f < 8; f++) {
-          spawnBurstParticles('PETAL', (f % 2 === 0 ? -0.6 : 0.6), 0.7, -f * 1.8, 8);
+          spawnBurstParticles('PETAL', (f % 2 === 0 ? -0.6 : 0.6), 0.75, -f * 1.8, 7);
         }
+        spawnBurstParticles('PETAL', 0, 1.4, -15.4, 18);
       }
     }
   }
@@ -651,7 +657,6 @@
     } catch (err) {}
 
     if (!picked) {
-      // 石以外の背景をドラッグするとカメラの視点角度が少し動き、立体遠近を自在に覗き込める
       pointerState.mode = 'CAMERA_PEEK';
       pointerState.socketId = -1;
       return;
@@ -670,7 +675,6 @@
       audio.playGrab();
     } else if (picked.role === 'NEW_STONE') {
       if (sk.state === M.STONE_STATES.PROUD_ALIGNED) {
-        // 仮収まり状態の石はタップで叩き込む対象
         pointerState.mode = 'TAMP_CANDIDATE';
       } else if (sk.state === M.STONE_STATES.SUPPLY_READY ||
                  sk.state === M.STONE_STATES.RIM_PERCHED_MISPLACED ||
@@ -716,7 +720,6 @@
     pointerState.currWorldX = gp.x + pointerState.grabOffsetX;
     pointerState.currWorldZ = gp.z + pointerState.grabOffsetZ;
 
-    // ドラッグ操作連動のリアル透視カメラ遠近シフト
     camFocus.dragParallaxX = Math.max(-0.55, Math.min(0.55, pointerState.currWorldX * 0.24));
     var activeZ = -gameState.activeSectionIndex * M.SECTION_DEPTH;
     camFocus.dragParallaxZ = Math.max(-0.42, Math.min(0.42, (pointerState.currWorldZ - activeZ) * 0.20));
@@ -732,7 +735,6 @@
       var threshold = sk.spec.w * 0.50;
 
       if (pullDist >= threshold * 1.15) {
-        // 十分な距離ドラッグした瞬間に「スポッ！」と気持ちよく抜けて脇の山へ飛ぶ
         var res = M.evaluateExtractionDrag(gameState, sk.id, {
           dropWorldX: pointerState.currWorldX,
           dropWorldZ: pointerState.currWorldZ
@@ -744,7 +746,6 @@
           camFocus.dragParallaxZ = 0;
         }
       } else {
-        // 抜ける直前の粘る手応え表現
         var resist = 0.55;
         sv.oldMesh.position.x = sk.x + pullDx * resist;
         sv.oldMesh.position.z = sk.z + pullDz * resist;
@@ -755,7 +756,6 @@
       var clampedZ = Math.max(activeZ - 1.65, Math.min(activeZ + 1.65, pointerState.currWorldZ));
       sv.newMesh.position.set(clampedX, sk.spec.h * 0.5 + 0.14, clampedZ);
 
-      // 穴の吸着圏内に入ると石がスッと水平に向き、穴のガイドリングが輝く
       var distToHole = Math.hypot(clampedX - sk.x, clampedZ - sk.z);
       var inSnap = distToHole <= sk.spec.w * 1.20;
       sv.newMesh.rotation.set(inSnap ? 0 : 0.06, 0, inSnap ? 0 : -0.05);
@@ -791,13 +791,11 @@
         if (resOld.outcome === 'EXTRACTED_AND_STACKED') {
           applyExtractionVisuals(sv, resOld);
         } else {
-          // 引き抜き不足の空振り戻り
           audio.playSlipBack();
           sv.wobblePulse = 0.85;
         }
       }
     } else if (mode === 'DRAG_NEW') {
-      // 縁乗り状態や芝生落下状態でほぼ動かさずタップだけした場合は空振りタップ判定を実行
       if (movedPx < 14 && (sk.rimHintVisible || sk.turfMarkerVisible)) {
         sk.state = sk.turfMarkerVisible
           ? M.STONE_STATES.OFFROAD_TURF_DROPPED
@@ -839,7 +837,6 @@
   window.addEventListener('pointerup', onPointerUp, { passive: false });
   window.addEventListener('pointercancel', onPointerUp, { passive: false });
 
-  // サウンド切替＆もういちど遊ぶボタン
   btnSound.addEventListener('click', function (e) {
     e.stopPropagation();
     var nowMuted = audio.setMuted(!audio.isMuted());
@@ -917,7 +914,7 @@
   }
 
   /**
-   * 毎フレームの3D物理補間・連鎖アニメーション・動的透視カメラ更新
+   * 毎フレームの3D物理補間・連鎖アニメーション・斜光シャドウ追従・検証済み動的透視カメラ更新
    */
   var flagDummy = new THREE.Object3D();
 
@@ -928,12 +925,11 @@
 
     if (!gameState) return;
 
-    // 1. 各舗石・接触影・水・コミカルな虫の更新
+    // 1. 各舗石・二重接地影・水・コミカルな虫の更新
     for (var i = 0; i < socketVisuals.length; i++) {
       var sv = socketVisuals[i];
       var sk = sv.socket;
 
-      // 古い石の脇積みフライト補間
       if (sv.oldPileFlight) {
         var fl = sv.oldPileFlight;
         fl.t = Math.min(1, fl.t + dt / fl.dur);
@@ -951,12 +947,11 @@
         );
         sv.oldAO.position.x = sv.oldMesh.position.x;
         sv.oldAO.position.z = sv.oldMesh.position.z;
-        sv.oldAO.position.y = Math.max(0.003, fl.ty - sk.spec.h * 0.5 + 0.003);
+        sv.oldAO.position.y = Math.max(G.getTurfElevation(fl.tx, fl.tz) + 0.004, fl.ty - sk.spec.h * 0.5 + 0.003);
         if (fl.t >= 1) {
           sv.oldPileFlight = null;
         }
       } else if (sk.state === M.STONE_STATES.RAISED_CROOKED || sk.state === M.STONE_STATES.SLIP_BACK_CROOKED) {
-        // 第3段階の下に虫や水がある石、または3秒無操作の対象石はカタカタと可愛く揺れる
         var idleNudge = (!pointerState.active &&
                          performance.now() - lastInteractionTime > 3000 &&
                          sk.sectionIndex === gameState.activeSectionIndex) ? 1.0 : 0.0;
@@ -976,7 +971,6 @@
         sv.wobblePulse = Math.max(0, sv.wobblePulse - dt * 2.8);
       }
 
-      // 新しい舗石の位置・スケール・叩きバウンス更新
       if (sv.newMesh.visible) {
         if (sv.newPopScale < 1) {
           sv.newPopScale = Math.min(1, sv.newPopScale + dt * 4.5);
@@ -994,10 +988,10 @@
         if (sk.state !== M.STONE_STATES.DRAGGING_NEW) {
           var desiredCenterY;
           if (sk.state === M.STONE_STATES.PROUD_ALIGNED || sk.state === M.STONE_STATES.FLUSH_LOCKED) {
-            // 上面が sk.currentLift (FLUSH_LOCKED時は 0.000m!) になる中心Y座標
             desiredCenterY = -sk.spec.h * 0.5 + sk.currentLift - Math.sin(sv.tampBounce * Math.PI) * 0.012;
           } else {
-            desiredCenterY = sk.spec.h * 0.5 + sk.newStoneY * 0.35;
+            var groundUnder = (Math.abs(sk.newStoneX) > 1.28) ? G.getTurfElevation(sk.newStoneX, sk.newStoneZ) : 0.0;
+            desiredCenterY = groundUnder + sk.spec.h * 0.5 + sk.newStoneY * 0.28;
           }
           var lerpK = Math.min(1, dt * 16);
           sv.newMesh.position.x += (sk.newStoneX - sv.newMesh.position.x) * lerpK;
@@ -1010,16 +1004,17 @@
           sv.newMesh.rotation.z += (sk.newStoneTiltZ - extraWob - sv.newMesh.rotation.z) * lerpK;
         }
 
-        // 新しい石の接触影（高さが下がるほど濃く引き締まる）
         sv.newAO.position.x = sv.newMesh.position.x;
         sv.newAO.position.z = sv.newMesh.position.z;
-        sv.newAO.position.y = (sk.state === M.STONE_STATES.OFFROAD_TURF_DROPPED) ? -0.012 : 0.003;
+        var aoBaseY = (Math.abs(sv.newMesh.position.x) > 1.28)
+          ? (G.getTurfElevation(sv.newMesh.position.x, sv.newMesh.position.z) + 0.004)
+          : 0.003;
+        sv.newAO.position.y = aoBaseY;
         var hAbove = Math.max(0, sv.newMesh.position.y + sk.spec.h * 0.5);
         var aoSpread = 1.0 + hAbove * 0.85;
         sv.newAO.scale.set(aoSpread, 1, aoSpread);
       }
 
-      // 穴のガイド／仮収まりタップリングの脈動
       if (sv.socketRing.visible && sk.state !== M.STONE_STATES.DRAGGING_NEW) {
         var pulse = 1.0 + Math.sin(elapsed * 4.8 + sk.id) * 0.08;
         if (sk.state === M.STONE_STATES.PROUD_ALIGNED) {
@@ -1031,27 +1026,26 @@
         }
       }
 
-      // 第3段階：水たまりの水面揺らぎ
       if (sv.waterMesh && sk.waterPool) {
         if (sk.waterPool.state === 'SEAM_SPLASHED_SETTLED') {
           sv.waterMesh.visible = false;
         } else {
-          sv.waterMesh.position.y = -0.044 + Math.sin(elapsed * 3.8 + sk.id) * 0.004;
+          sv.waterMesh.position.y = -0.043 + Math.sin(elapsed * 3.8 + sk.id) * 0.004;
         }
       }
 
-      // 第3段階：コミカルな虫の 0.8〜1.2秒 トコトコ退避アニメーション＆道端の花揺れ連鎖
       if (sv.bugMesh && sv.bugMesh.visible && sk.bugEntity) {
         sv.bugAnimTime += dt;
-        var durBug = 0.98; // 0.8〜1.2秒の範囲中央
+        var durBug = 0.98;
         var tb = Math.min(1, sv.bugAnimTime / durBug);
         var bx = sv.bugStartX + (sk.bugEntity.targetFlowerX - sv.bugStartX) * tb;
         var bz = sv.bugStartZ + (sk.bugEntity.targetFlowerZ - sv.bugStartZ) * tb;
+        var bugGroundY = (Math.abs(bx) > 1.28) ? G.getTurfElevation(bx, bz) : 0.0;
         var hop = (tb < 1)
           ? (Math.sin(tb * Math.PI) * sv.bugArcHeight + Math.abs(Math.sin(tb * Math.PI * 5)) * 0.028)
           : Math.abs(Math.sin(elapsed * 3.2 + sk.id)) * 0.015;
 
-        sv.bugMesh.position.set(bx, Math.max(-0.01, hop), bz);
+        sv.bugMesh.position.set(bx, bugGroundY + Math.max(0.0, hop), bz);
         sv.bugMesh.rotation.y = Math.atan2(
           sk.bugEntity.targetFlowerX - sv.bugStartX,
           sk.bugEntity.targetFlowerZ - sv.bugStartZ
@@ -1066,32 +1060,41 @@
           sk.bugEntity.state = 'RESTING_ON_FLOWER';
         }
         if (sv.targetFlowerMesh && sk.bugEntity.flowerBloomed) {
-          var fPulse = 1.38 + Math.sin(elapsed * 5.0 + sk.id) * 0.10;
-          sv.targetFlowerMesh.scale.set(fPulse, 0.72, fPulse);
+          var fPulse = 1.24 + Math.sin(elapsed * 5.0 + sk.id) * 0.09;
+          sv.targetFlowerMesh.scale.set(fPulse, 1.0 + Math.sin(elapsed * 5.0 + sk.id) * 0.08, fPulse);
         }
       }
     }
 
-    // 2. 連鎖要素C & D：お花の荷車の前進＋車輪回転＋街灯の暖色点灯＋布ガーランドの揺れ
+    // 2. 花荷車の視覚追従（通常時は targetZ + 0.95 で手前石と完全分離、フィナーレ時は z=-17.20m のアーチ奥花市場屋台前まで前進）
     if (flowerCartRefs) {
       var prevCartZ = flowerCartRefs.group.position.z;
-      var targetCartZ = gameState.flowerCart.targetZ;
-      var dzCart = targetCartZ - prevCartZ;
+      var visualTargetZ = gameState.allCompleted ? -17.20 : (gameState.flowerCart.targetZ + 0.95);
+      var dzCart = visualTargetZ - prevCartZ;
       if (Math.abs(dzCart) > 0.004) {
-        var stepZ = Math.sign(dzCart) * Math.min(Math.abs(dzCart), dt * (gameState.allCompleted ? 2.4 : 1.65));
+        var cartSpeed = gameState.allCompleted ? 3.25 : 1.72;
+        var stepZ = Math.sign(dzCart) * Math.min(Math.abs(dzCart), dt * cartSpeed);
         flowerCartRefs.group.position.z += stepZ;
-        // 進んだ距離に応じて4輪が物理的に回転
-        var wheelRot = stepZ / 0.135;
+        // 8本スポーク鍛鉄タイヤ車輪（外径半径 0.140m）の物理回転
+        var wheelRot = stepZ / 0.140;
         for (var w = 0; w < flowerCartRefs.wheels.length; w++) {
           flowerCartRefs.wheels[w].rotation.x += wheelRot;
         }
-        flowerCartRefs.group.position.y = Math.abs(Math.sin(flowerCartRefs.group.position.z * 7)) * 0.006;
+        flowerCartRefs.group.position.y = Math.abs(Math.sin(flowerCartRefs.group.position.z * 8.5)) * 0.005;
+
+        // フィナーレで石造りアーチ門(z=-15.4m)をくぐり広場へ入った瞬間の祝福花びらシャワー
+        if (gameState.allCompleted && !finalePlazaBurstDone && flowerCartRefs.group.position.z <= -15.6) {
+          finalePlazaBurstDone = true;
+          spawnBurstParticles('PETAL', 0, 1.2, -16.8, 22);
+          spawnBurstParticles('PETAL', -1.2, 1.1, -17.4, 12);
+          spawnBurstParticles('PETAL',  1.2, 1.1, -17.4, 12);
+        }
       } else if (gameState.flowerCart.state === 'ROLLING_FORWARD') {
         gameState.flowerCart.state = 'PARKED_ON_LEVEL_ROAD';
       }
     }
 
-    // 街灯の連鎖点灯と布ガーランド旗アニメーション
+    // 3. 六角街灯の連鎖暖色点灯と麻ロープ上の三角旗アニメーション
     if (envRefs) {
       for (var li = 0; li < envRefs.lanterns.length; li++) {
         var lan = envRefs.lanterns[li];
@@ -1099,20 +1102,20 @@
         if (secL.lanternState === 'GLOWING_WARM' && lan.litProgress < 1) {
           lan.litProgress = Math.min(1, lan.litProgress + dt * 2.2);
           lan.globe.material = mats.matLanternGlassLitMesh;
-          lan.pointLight.intensity = lan.litProgress * 1.25;
+          lan.pointLight.intensity = lan.litProgress * 1.35;
         }
       }
 
       for (var fi = 0; fi < envRefs.flagRecords.length; fi++) {
         var fr = envRefs.flagRecords[fi];
         var secF = gameState.sections[fr.sectionIndex];
-        var amp = (secF.garlandState === 'FLUTTERING_CELEBRATION') ? 0.34 : 0.08;
-        var spdF = (secF.garlandState === 'FLUTTERING_CELEBRATION') ? 5.2 : 1.8;
+        var amp = (secF.garlandState === 'FLUTTERING_CELEBRATION') ? 0.34 : 0.075;
+        var spdF = (secF.garlandState === 'FLUTTERING_CELEBRATION') ? 5.2 : 1.7;
         flagDummy.position.set(fr.x, fr.y, fr.z);
         flagDummy.rotation.set(
           Math.sin(elapsed * spdF + fr.phase) * amp,
-          fr.side * 0.15,
-          Math.cos(elapsed * (spdF * 0.7) + fr.phase) * amp * 0.35
+          fr.yaw,
+          Math.cos(elapsed * (spdF * 0.7) + fr.phase) * amp * 0.32
         );
         flagDummy.scale.set(1, 1, 1);
         flagDummy.updateMatrix();
@@ -1121,7 +1124,7 @@
       envRefs.flagInst.instanceMatrix.needsUpdate = true;
     }
 
-    // 3. パーティクル・目地共鳴リングの更新
+    // 4. パーティクル・目地共鳴リングの更新
     for (var pi = particles.length - 1; pi >= 0; pi--) {
       var pt = particles[pi];
       pt.age += dt;
@@ -1134,6 +1137,10 @@
       pt.mesh.position.x += pt.vx * dt;
       pt.mesh.position.y += pt.vy * dt;
       pt.mesh.position.z += pt.vz * dt;
+      if (pt.kind === 'PETAL') {
+        pt.mesh.rotation.x += pt.spinX * dt;
+        pt.mesh.rotation.z += pt.spinZ * dt;
+      }
       if (pt.mesh.position.y < 0.01) {
         pt.mesh.position.y = 0.01;
         pt.vy = Math.abs(pt.vy) * 0.25;
@@ -1156,7 +1163,7 @@
       sw.mesh.position.y = 0.012 + (1 - tw) * 0.01;
     }
 
-    // 4. 透視投影カメラの動的移動（操作連動パララックス＋区画進行＋フィナーレ14.4m俯瞰）
+    // 5. 検証済みカメラ視野の動的移動（手前の荷車・現在区画の石・道の先の花市場アーチ広場を同時収容）
     camFocus.tapPunchY *= Math.pow(0.05, dt);
     if (!pointerState.active) {
       camFocus.orbitYawOffset *= Math.pow(0.25, dt);
@@ -1168,28 +1175,33 @@
 
     if (gameState.allCompleted) {
       camFocus.finaleTimer += dt;
-      var sweepAngle = Math.sin(camFocus.finaleTimer * 0.35) * 0.48;
+      var cartCurrZ = flowerCartRefs ? flowerCartRefs.group.position.z : -17.2;
+      var sweepAngle = Math.sin(camFocus.finaleTimer * 0.36) * 0.48;
+      var camFollowZ = Math.max(-10.2, cartCurrZ + 6.8);
       desiredCamPos.set(
-        Math.sin(sweepAngle) * 3.8 + camFocus.orbitYawOffset * 1.4,
-        4.45 + camFocus.orbitPitchOffset * 0.8,
-        2.55
-      );
-      desiredLookAt.set(0, 0.15, -6.4);
-    } else {
-      var activeSecZ = -gameState.activeSectionIndex * M.SECTION_DEPTH;
-      // 石が大きくなり数が増える第2・第3段階では少し視野を引きつつ立体的な俯瞰角を保つ
-      var stageHeightBoost = (gameState.currentStage - 1) * 0.24;
-      var stageBackBoost = (gameState.currentStage - 1) * 0.22;
-
-      desiredCamPos.set(
-        camFocus.dragParallaxX + camFocus.orbitYawOffset * 1.35,
-        2.95 + stageHeightBoost + camFocus.orbitPitchOffset * 0.75 + camFocus.tapPunchY,
-        activeSecZ + 2.85 + stageBackBoost + camFocus.dragParallaxZ
+        0.55 + Math.sin(sweepAngle) * 3.5 + camFocus.orbitYawOffset * 1.4,
+        4.25 + camFocus.orbitPitchOffset * 0.8,
+        camFollowZ
       );
       desiredLookAt.set(
-        camFocus.dragParallaxX * 0.85 + camFocus.orbitYawOffset * 0.30,
-        -0.06,
-        activeSecZ - 0.18 + camFocus.dragParallaxZ * 0.75
+        0.0,
+        0.30,
+        Math.min(-15.5, cartCurrZ - 1.1)
+      );
+    } else {
+      var activeSecZ = -gameState.activeSectionIndex * M.SECTION_DEPTH;
+      var stageHeightBoost = (gameState.currentStage - 1) * 0.18;
+      var stageBackBoost = (gameState.currentStage - 1) * 0.20;
+
+      desiredCamPos.set(
+        0.26 + camFocus.dragParallaxX + camFocus.orbitYawOffset * 1.35,
+        3.08 + stageHeightBoost + camFocus.orbitPitchOffset * 0.75 + camFocus.tapPunchY,
+        activeSecZ + 5.20 + stageBackBoost + camFocus.dragParallaxZ
+      );
+      desiredLookAt.set(
+        0.0 + camFocus.dragParallaxX * 0.85 + camFocus.orbitYawOffset * 0.30,
+        -0.14,
+        activeSecZ - 2.35 + camFocus.dragParallaxZ * 0.75
       );
     }
 
@@ -1199,9 +1211,9 @@
     camera.position.copy(camFocus.pos);
     camera.lookAt(camFocus.look);
 
-    // 太陽シャドウ範囲を現在の注視区画に追従させ常に高解像度な影を維持
-    sunLight.position.set(camFocus.look.x + 5.5, 9.5, camFocus.look.z + 5.0);
-    sunLight.target.position.set(camFocus.look.x, 0, camFocus.look.z - 1.0);
+    // 左斜め横・仰角約35°からの斜光太陽シャドウを現在注視領域にタイト追従（ピーターパン現象ゼロ）
+    sunLight.position.set(camFocus.look.x - 7.2, 5.4, camFocus.look.z + 2.2);
+    sunLight.target.position.set(camFocus.look.x, 0, camFocus.look.z + 0.35);
     sunLight.target.updateMatrixWorld();
 
     updateIdleFingerHint(elapsed);
@@ -1215,38 +1227,49 @@
 
 /* ============================================================================
  * 【3D品質仕様 完了条件5：全マテリアルと使用マップの対応表】
- * 本プロジェクトで使用する全27マテリアルの素材名・適用対象・解像度・使用マップ一覧
+ * 本プロジェクトで使用する全38マテリアルの素材名・適用対象・解像度・使用マップ一覧
  * （Mesh用マテリアルとInstancedMesh用マテリアルは Three.js r128 互換のため完全に分離）
  *
  * No | マテリアル名               | 素材種別・適用対象                                   | テクスチャ解像度 | 使用マップ・シェーダ構成
  * ---|----------------------------|------------------------------------------------------|------------------|--------------------------------------------
- *  1 | matGrassGroundMesh         | 草・土（道路左右および遠近の芝生大地 Mesh）          | 1024x1024        | map, bumpMap, roughnessMap (+ scene.environment IBL)
- *  2 | matSandRoadbedMesh         | 砂・土（道路基礎の掘り込み砂床・砂煙粒 Mesh）        | 1024x1024        | map, bumpMap, roughnessMap (+ IBL)
- *  3 | matNewStoneMesh            | 石材A（新しい面取り舗石・主役石 Mesh）               | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- *  4 | matOldStoneMesh            | 石材B（浮いた古い舗石・脇に積まれる37個の古石 Mesh） | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- *  5 | matFillerCobbleInst        | 石材A（37個の穴を囲む周囲の面取り石畳 InstancedMesh）| 512x512          | map, bumpMap, roughnessMap (+ IBL)
- *  6 | matPebbleStoneMesh         | 石材B（第2・3段階の穴から転がり出る丸小石 Mesh）     | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- *  7 | matRoadsidePebbleInst      | 石材B（道端の装飾小石群 InstancedMesh）              | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- *  8 | matCurbBrickInst           | 石・レンガ（道路左右のテラコッタ縁石 InstancedMesh） | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- *  9 | matWoodTimberMesh          | 木目（お花の荷車ボディ・木製車輪ハブ Mesh）          | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- * 10 | matWoodFenceInst           | 木目（木柵・街路樹の幹・古石受け台 InstancedMesh）   | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- * 11 | matClothCanopyMesh         | 布（荷車の縞模様キャンバスアーチ幌 Mesh）            | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- * 12 | matClothBuntingInst        | 布（通りの祝祭ガーランド三角旗 InstancedMesh）       | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- * 13 | matBronzeMetalMesh         | 金属（街灯柱・アーム・笠・荷車ハンドル・車輪リム）   | 512x512          | map, bumpMap, roughnessMap (metalness:0.82 + IBL)
- * 14 | matWaterPoolMesh           | 水面（第3段階の澄んだ水たまり・20〜30cm水滴しぶき）  | 512x512          | map, bumpMap, roughnessMap (roughness:0.10 + IBL)
- * 15 | matLadybugShellMesh        | 甲殻A（第3段階テントウムシの艶水玉エナメル殻 Mesh）  | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- * 16 | matRolyPolyShellMesh       | 甲殻B（第3段階ダンゴムシの艶スレート丸節殻 Mesh）    | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- * 17 | matBugEyeWhiteMesh         | ガラス調白目（コミカルな虫の丸い白目 Mesh）          | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- * 18 | matBugEyePupilMesh         | 金属光沢黒目（コミカルな虫の丸い黒目 Mesh）          | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- * 19 | matFoliageCrownInst        | 樹木葉群（街路樹の丸い樹冠・遠景の緑丘 InstancedMesh）| 512x512          | map, bumpMap, roughnessMap (+ IBL)
- * 20 | matGrassTuftInst           | 草葉（道端の立体草束220株 InstancedMesh）            | 1024x1024        | map, bumpMap, roughnessMap (+ IBL)
- * 21 | matFlowerPetalMesh         | 花弁（荷車の花束・虫が退避する花・祝福花びら Mesh）  | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- * 22 | matFlowerPetalInst         | 花弁（道端の野花群64株 InstancedMesh）               | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- * 23 | matLanternGlassUnlitMesh   | ガラス（連鎖点灯前の街灯グローブ Mesh）              | 512x512          | map, bumpMap, roughnessMap (+ IBL)
- * 24 | matLanternGlassLitMesh     | 発光ガラス（連鎖点灯後の暖色街灯グローブ Mesh）      | 512x512          | map, emissiveMap, bumpMap, roughnessMap
- * 25 | matGuideAccentMesh         | 発光ガイド（仮収まり波紋・縁乗り誘導3Dアーク・共鳴波）| 512x512          | map, emissiveMap, bumpMap, roughnessMap
- * 26 | matContactAOMesh           | 接触影（全舗石・古石山・荷車・街灯・柵・木の接地AO） | 512x512          | map (MultiplyBlending, toneMapped:false, fog:false)
- * 27 | matSkyGradientDome         | 空ドーム（天頂コバルト〜地平ミストの頂点グラデ空）   | 頂点カラー       | vertexColors:true (BackSide, fog:false)
+ *  1 | matJointEarthMesh          | 暗色目地土（道路目地床・37穴の4面内壁・めくれ土塊）  | 1024x1024        | map, normalMap, roughnessMap (+ IBL)
+ *  2 | matSandRoadbedMesh         | 湿潤基礎砂土（37穴の底砂床ビネット・砂煙粒 Mesh）    | 1024x1024        | map, normalMap, roughnessMap (+ IBL)
+ *  3 | matFillerCobbleInst        | 周囲石畳（3形状×5石色の通り・円形広場 InstancedMesh）| 512x512          | map, normalMap, roughnessMap (+ instanceColor, IBL)
+ *  4 | matOldStoneMesh            | 古い舗石（冷暗色スレート・亀裂・泥染み・苔37個 Mesh）| 512x512          | map, normalMap, roughnessMap (+ IBL)
+ *  5 | matNewStoneMesh            | 新しい舗石（蜂蜜色砂岩・平行ノミ跡面取り石37個 Mesh）| 512x512          | map, normalMap, roughnessMap (+ IBL)
+ *  6 | matPebbleStoneMesh         | 動的丸小石（第2・3段階の穴から跳ねる小石 Mesh）      | 512x512          | map, normalMap, roughnessMap (+ IBL)
+ *  7 | matRoadsidePebbleInst      | 路肩小石（非球体変形小石群90個 InstancedMesh）       | 512x512          | map, normalMap, roughnessMap (+ instanceColor, IBL)
+ *  8 | matCurbBrickInst           | 道路縁石（テラコッタ砂岩縁石90個 InstancedMesh）     | 512x512          | map, normalMap, roughnessMap (+ instanceColor, IBL)
+ *  9 | matDryStoneWallInst        | 野面積み石垣（低い石垣6スパン・角石柱ピア4基 Inst）  | 512x512          | map, normalMap, roughnessMap (+ instanceColor, IBL)
+ * 10 | matMasonryStoneMesh        | 彫刻石材（9楔石歓迎アーチ門・2段石噴水・街灯台座等） | 512x512          | map, normalMap, roughnessMap (+ IBL)
+ * 11 | matCottageStuccoMesh       | 漆喰壁（中景コテージ4棟のクリーム漆喰壁 Mesh）       | 512x512          | map, normalMap, roughnessMap (+ IBL)
+ * 12 | matTerracottaRoofMesh      | 瓦・素焼鉢（コテージ急勾配瓦屋根・荷車と屋台の鉢）   | 512x512          | map, normalMap, roughnessMap (+ IBL)
+ * 13 | matWoodTimberMesh          | 油引き堅木（主役花荷車5枚底板・枠・スポーク・幌骨等）| 512x512          | map, normalMap, roughnessMap (+ IBL)
+ * 14 | matWoodFenceInst           | 風化割材（傾き木柵・道端の古石受け台10基 Instanced） | 512x512          | map, normalMap, roughnessMap (+ instanceColor, IBL)
+ * 15 | matTreeBarkInst            | 樹木樹皮（3樹種24本の根張り分岐幹 InstancedMesh）    | 512x512          | map, normalMap, roughnessMap (+ instanceColor, IBL)
+ * 16 | matClothCanopyMesh         | 厚手帆布幌（深紅×生成り×深緑縁・透過付き幌＆屋台屋根）| 1024x1024       | map, normalMap, roughnessMap, emissiveMap (+ IBL)
+ * 17 | matClothBuntingInst        | ガーランド旗（4色織り布の三角旗64枚 InstancedMesh）  | 512x512          | map, normalMap, roughnessMap (+ instanceColor, IBL)
+ * 18 | matHempRopeMesh            | 撚り麻ロープ（街灯と木柵・アーチを結ぶ16本＋門ロープ）| 512x512         | map, normalMap, roughnessMap (+ IBL)
+ * 19 | matWroughtIronMesh         | 槌目黒鍛鉄（鉄タイヤ・L字金具・六角街灯・アーチ唐草）| 512x512          | map, normalMap, roughnessMap (metalness:0.86 + IBL)
+ * 20 | matBronzeMetalMesh         | 磨き真鍮（ハブキャップ・取手・街灯宝珠＆バーナー芯） | 512x512          | map, normalMap, roughnessMap (metalness:0.90 + IBL)
+ * 21 | matGrassGroundMesh         | 芝生大地（起伏・赤土路肩・木陰濃淡付き大地 Mesh）    | 1024x1024        | map, normalMap, roughnessMap (+ vertexColors, IBL)
+ * 22 | matFoliageCrownInst        | 樹木葉群（3樹種24本の有機凹凸樹冠・ツタ・尾根糸杉）  | 512x512          | map, normalMap, roughnessMap (+ instanceColor, IBL)
+ * 23 | matFoliageLeafMesh         | 植物葉・苔（荷車・吊り鉢・窓辺の反り葉＆古石・穴縁苔）| 512x512         | map, normalMap, roughnessMap (+ vertexColors, IBL)
+ * 24 | matGrassTuftInst           | 立体草束（6枚3節カーブ草葉420株 InstancedMesh）      | 1024x1024        | map, normalMap, roughnessMap (+ instanceColor, IBL)
+ * 25 | matFlowerPetalMesh         | 多弁立体花（荷車18輪・屋台・吊り鉢・退避花・舞う花弁）| 512x512         | map, normalMap, roughnessMap (+ vertexColors, IBL)
+ * 26 | matFlowerPetalInst         | 道端野花（茎・葉2枚・5弁花統合の野花95株 Instanced） | 512x512          | map, normalMap, roughnessMap (+ vertexColors, instanceColor)
+ * 27 | matWaterPoolMesh           | 水面・噴水（第3段階水たまり・水滴・2段噴水水盤＆水柱）| 512x512         | map, normalMap, roughnessMap (MeshPhysical, clearcoat:1.0)
+ * 28 | matLadybugShellMesh        | 甲殻A（テントウムシのクリアコート水玉殻 Mesh）       | 512x512          | map, normalMap, roughnessMap (MeshPhysical, clearcoat:0.92)
+ * 29 | matRolyPolyShellMesh       | 甲殻B（ダンゴムシのクリアコート丸節殻 Mesh）         | 512x512          | map, normalMap, roughnessMap (MeshPhysical, clearcoat:0.92)
+ * 30 | matBugEyeWhiteMesh         | 虫の艶白目（クリアコート白目 Mesh）                  | 512x512          | map, normalMap, roughnessMap (MeshPhysical, clearcoat:0.90)
+ * 31 | matBugEyePupilMesh         | 虫の光沢黒目（クリアコート黒目 Mesh）                | 512x512          | map, normalMap, roughnessMap (MeshPhysical, clearcoat:0.95)
+ * 32 | matLanternGlassUnlitMesh   | 透明街灯ガラス（内部バーナーが透ける六角ガラス Mesh）| 512x512          | map, normalMap, roughnessMap (MeshPhysical, opacity:0.46)
+ * 33 | matLanternGlassLitMesh     | 発光街灯ガラス（開通連鎖で暖色点灯する六角ガラス）   | 512x512          | map, emissiveMap, normalMap, roughnessMap (MeshPhysical)
+ * 34 | matGuideAccentMesh         | 発光ガイド（仮収まり波紋・縁乗り誘導3Dアーク・共鳴波）| 512x512         | map, emissiveMap, normalMap, roughnessMap
+ * 35 | matDistantHillMesh         | 遠景3層山並み（48分割の非対称3層稜線ヒルズ Mesh）    | 頂点カラー       | vertexColors:true (roughness:0.96)
+ * 36 | matCloudPuffMesh           | 立体雲塊（青空に浮かぶ非球体の立体雲クラスター Mesh）| 頂点カラー       | vertexColors:true (fog:false)
+ * 37 | matContactAOMesh           | 二重接地影（全舗石・穴底・荷車4輪・建築・木の接地AO）| 512x512          | map (MultiplyBlending, 2段減衰, toneMapped:false, fog:false)
+ * 38 | matSkyGradientDome         | 空ドーム（天頂ディープブルー〜地平ミストの頂点空）   | 頂点カラー       | vertexColors:true (BackSide, fog:false)
  *
  * ============================================================================
  * 【インタラクティブ実装の完了条件4：3つの具体的入力値と排他的到達状態の検証対応表】
