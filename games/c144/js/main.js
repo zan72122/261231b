@@ -1,4 +1,4 @@
-/* しびれあしで おしょうこう — メイン3D描画・動的透視投影カメラ・タッチ/ドラッグ入力・ノンバーバルHUD同期 */
+/* しびれあしで おしょうこう 3D — メイン3D描画・動的透視投影カメラ・タッチ/ドラッグ入力・ノンバーバルHUD・灯火＆呼吸同期 */
 (function () {
   'use strict';
 
@@ -114,7 +114,7 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 0.96;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -125,7 +125,8 @@
     camera.position.copy(camPos);
     camera.lookAt(camLook);
 
-    const textures = window.ShibireTextures.buildAll();
+    const maxAniso = Math.min(8, (renderer.capabilities && renderer.capabilities.getMaxAnisotropy) ? renderer.capabilities.getMaxAnisotropy() : 4);
+    const textures = window.ShibireTextures.buildAll(maxAniso);
     mats = window.ShibireMaterials.buildMaterials(textures);
     world = window.ShibireWorld.buildWorld(scene, mats);
 
@@ -175,6 +176,9 @@
     updateGuideBubble('WALK');
     syncHUD();
     sync3DWorld(0.016);
+
+    // デバッグ・視覚検収用フック（ゲーム本体の挙動には一切影響しない読み取り参照）
+    window.__SHIBIRE_DEBUG__ = { renderer, scene, camera, world, simEngine, sync3DWorld, updateDynamicCamera, syncHUD };
 
     window.addEventListener('resize', onResize);
 
@@ -371,7 +375,6 @@
     const dt = Math.min(0.05, Math.max(0.005, (now - lastTimestamp) / 1000));
     lastTimestamp = now;
 
-    // 非ドラッグ時はドラッグ速度を滑らかに減衰
     if (pointer.isDown) {
       const idleMs = now - pointer.lastMoveTime;
       if (idleMs > 90 && simEngine.state.phase === 'WALKING') {
@@ -412,7 +415,7 @@
     renderer.render(scene, camera);
   }
 
-  // 操作と主人公の位置・揺れ・段階に応じて実際に遠近がダイナミックに変化する透視投影カメラ
+  // 操作と主人公の位置・揺れ・段階に応じて遠近がダイナミックに変化する透視投影カメラ
   function updateDynamicCamera(dt) {
     const s = simEngine.state;
     if (s.phase === 'WALKING') {
@@ -470,15 +473,30 @@
     const s = simEngine.state;
     const rig = world.protagonistRig;
 
-    // 1. 主人公の3D姿勢・膝のぷるぷる・お辞儀・尻もち同期
-    rig.root.position.set(s.hero.x, 0.04, s.hero.z);
+    // 1. 主人公と座布団（出発座布団 0,10.25 ＆ 礼用座布団 0,-1.20）のめり込み解消・滑らかな接地高さ整合
+    const dStart = Math.max(Math.abs(s.hero.x) / 0.44, Math.abs(s.hero.z - 10.25) / 0.42);
+    const fStart = Math.max(0, Math.min(1, (1.16 - dStart) / 0.34));
+    const dBow = Math.max(Math.abs(s.hero.x) / 0.41, Math.abs(s.hero.z - (-1.20)) / 0.39);
+    const fBow = Math.max(0, Math.min(1, (1.16 - dBow) / 0.34));
+    const floorSurfaceY = s.hero.z < -0.05 ? 0.044 : 0.032;
+    const baseHeroY = floorSurfaceY + fStart * 0.076 + fBow * 0.072;
+
+    rig.root.position.set(s.hero.x, baseHeroY, s.hero.z);
     rig.root.rotation.y = s.hero.facingYaw;
+    if (rig.aoMesh) {
+      rig.aoMesh.position.y = 0.004;
+    }
+
+    // 主人公が前進して z < 7.8 に入った後は開始スポット光を滑らかに減光し、奥の内陣本尊へと視線を誘導する
+    if (world.heroStartSpot) {
+      const fade = Math.max(0.18, Math.min(1.0, (s.hero.z - 5.0) / (7.8 - 5.0)));
+      world.heroStartSpot.light.intensity = world.heroStartSpot.baseIntensity * fade;
+    }
 
     const trembleX = Math.sin(s.time * (18 + s.wobbleAccum * 18)) * (0.008 + s.wobbleAccum * 0.026);
     rig.legPivot.position.x = trembleX;
 
     if (s.hero.logicalStatus === 'TUMBLED_NUMB') {
-      // 過負荷へたりこみ姿勢
       rig.legPivot.position.y = -0.22;
       rig.torsoPivot.rotation.x = 0.28;
       rig.torsoPivot.rotation.z = 0.22 * Math.sin(s.time * 3.5);
@@ -486,7 +504,6 @@
       rig.dizzyGroup.rotation.y += dt * 3.6;
     } else {
       rig.legPivot.position.y = Math.abs(Math.sin(s.hero.walkPhase)) * 0.038;
-      // 前方（-Z側）へ頭を下げるため rotation.x はマイナス方向
       rig.torsoPivot.rotation.x = -s.hero.bowPitchX;
       rig.torsoPivot.rotation.z = s.hero.swayAngleZ;
       rig.dizzyGroup.visible = false;
@@ -494,12 +511,11 @@
 
     // よちよち足運び
     const stepSwing = Math.sin(s.hero.walkPhase) * 0.085;
-    rig.leftFoot.position.z = 0.03 - stepSwing;
-    rig.leftFoot.position.y = 0.055 + Math.max(0, stepSwing) * 0.35;
-    rig.rightFoot.position.z = 0.03 + stepSwing;
-    rig.rightFoot.position.y = 0.055 + Math.max(0, -stepSwing) * 0.35;
+    rig.leftFoot.position.z = -0.02 - stepSwing;
+    rig.leftFoot.position.y = 0.052 + Math.max(0, stepSwing) * 0.35;
+    rig.rightFoot.position.z = -0.02 + stepSwing;
+    rig.rightFoot.position.y = 0.052 + Math.max(0, -stepSwing) * 0.35;
 
-    // 手元の線香（焼香成立後は香炉へ移るため手元から非表示）
     rig.incenseHolder.visible = !s.censer.hasIncense;
     rig.emberMesh.visible = s.hero.incenseLit;
 
@@ -540,19 +556,23 @@
       }
     }
 
-    // 3. 参列者全28人＋座布団 InstancedMesh の動的バウンス・会釈・拍手・驚き同期
+    // 3. 参列者全28人＋座布団 InstancedMesh の動的バウンス・微呼吸・会釈・拍手・驚き同期
     let zabutonDirty = false;
     for (let i = 0; i < world.attendees.length; i++) {
       const npc = world.attendees[i];
       const r = npc.rig;
       r.root.position.x = npc.x;
       r.root.position.z = npc.z;
+      if (npc.aoMesh) {
+        npc.aoMesh.position.x = npc.x;
+        npc.aoMesh.position.z = npc.z;
+      }
 
       // 接触バウンス傾き
       r.bodyPivot.rotation.z = npc.tiltAngle * -npc.pushDirX * 0.85;
       r.bodyPivot.rotation.x = npc.tiltAngle * npc.pushDirZ * 0.85;
 
-      // 座布団 InstancedMesh も一緒に「ぽよん」と傾き弾む
+      // 座布団 InstancedMesh のバウンス＆静止復帰
       if (npc.zabutonRef) {
         const zRef = npc.zabutonRef;
         if (Math.abs(npc.tiltAngle) > 0.002) {
@@ -566,9 +586,22 @@
             zRef.baseRotY,
             -npc.tiltAngle * npc.pushDirX * 0.35
           );
-          tmpDummy.scale.set(1 + Math.abs(npc.tiltAngle) * 0.12, 1 - Math.abs(npc.tiltAngle) * 0.15, 1 + Math.abs(npc.tiltAngle) * 0.12);
+          tmpDummy.scale.set(
+            1.03 + Math.abs(npc.tiltAngle) * 0.10,
+            0.90 - Math.abs(npc.tiltAngle) * 0.14,
+            1.03 + Math.abs(npc.tiltAngle) * 0.10
+          );
           tmpDummy.updateMatrix();
           zRef.mesh.setMatrixAt(zRef.index, tmpDummy.matrix);
+          zRef.wasTilted = true;
+          zabutonDirty = true;
+        } else if (zRef.wasTilted) {
+          tmpDummy.position.set(zRef.baseX, zRef.baseY, zRef.baseZ);
+          tmpDummy.rotation.set(0, zRef.baseRotY, 0);
+          tmpDummy.scale.set(1.03, 0.90, 1.03);
+          tmpDummy.updateMatrix();
+          zRef.mesh.setMatrixAt(zRef.index, tmpDummy.matrix);
+          zRef.wasTilted = false;
           zabutonDirty = true;
         }
       }
@@ -580,26 +613,34 @@
         if (dHero < 2.2) politeBow = (1 - dHero / 2.2) * 0.32;
       }
 
-      // 反応ステータスごとの手・上体アニメーション
+      const baseUpperY = npc.standing ? 0.42 : 0.19;
+      const breath = Math.sin(s.time * (npc.breathSpeed || 1.8) + (npc.breathPhase || i));
+
       if (npc.reactionState === 'CLAPPING_JOY') {
         const clap = Math.abs(Math.sin(s.time * 11 + i));
         r.leftHandPivot.position.set(-0.07 - clap * 0.08, 0.25, 0.18);
         r.rightHandPivot.position.set(0.07 + clap * 0.08, 0.25, 0.18);
-        r.upperPivot.position.y = (npc.standing ? 0.42 : 0.19) + clap * 0.045;
+        r.upperPivot.position.y = baseUpperY + clap * 0.045;
         r.upperPivot.rotation.x = 0.08 * Math.sin(s.time * 5.5 + i);
+        r.headPivot.rotation.z = (npc.baseHeadTiltZ || 0) + Math.sin(s.time * 5.5 + i) * 0.05;
       } else if (npc.reactionState === 'GASSHO_BOW') {
         r.leftHandPivot.position.set(-0.045, 0.24, 0.18);
         r.rightHandPivot.position.set(0.045, 0.24, 0.18);
+        r.upperPivot.position.y = baseUpperY;
         r.upperPivot.rotation.x = 0.28;
+        r.headPivot.rotation.z = npc.baseHeadTiltZ || 0;
       } else if (npc.reactionState === 'SURPRISED_HANDS') {
         r.leftHandPivot.position.set(-0.22, 0.38 + Math.sin(s.time * 9 + i) * 0.03, 0.12);
         r.rightHandPivot.position.set(0.22, 0.38 + Math.cos(s.time * 9 + i) * 0.03, 0.12);
+        r.upperPivot.position.y = baseUpperY;
         r.headPivot.rotation.z = npc.monk ? 0.32 : Math.sin(s.time * 6 + i) * 0.14;
       } else {
-        r.leftHandPivot.position.set(-0.17, 0.22, 0.13);
-        r.rightHandPivot.position.set(0.17, 0.22, 0.13);
-        r.upperPivot.rotation.x = politeBow;
-        r.headPivot.rotation.z = 0;
+        // 待機中（WATCHING）：一人ずつ位相が異なる微呼吸アニメーションで彫像のような硬直感を解消
+        r.leftHandPivot.position.set(-0.17, 0.22 + breath * 0.002, 0.13);
+        r.rightHandPivot.position.set(0.17, 0.22 + breath * 0.002, 0.13);
+        r.upperPivot.position.y = baseUpperY + breath * 0.004;
+        r.upperPivot.rotation.x = politeBow + breath * 0.008;
+        r.headPivot.rotation.z = (npc.baseHeadTiltZ || 0) + breath * 0.010;
       }
 
       if (npc.monk && r.swirlGroup) {
@@ -682,7 +723,6 @@
       }
     }
 
-    // 大成功（ARRIVAL_GRAND_LOTUS）専用の花びら型煙雲メッシュ群
     while (lotusPetalMeshes.length < s.censer.lotusPetalsSpawned) {
       const idx = lotusPetalMeshes.length;
       const pMat = idx % 2 === 0 ? mats.smokeCloudPink : mats.smokeCloudGold;
@@ -715,16 +755,26 @@
       world.orinInfo.soundWaveMesh.visible = false;
     }
 
-    // ろうそくの炎ゆらぎ＆天井丸提灯4個の微揺れ
+    // 7. ろうそく二重炎のゆらぎ＆内陣照り返し灯・天井丸提灯4基の生きた灯火ゆらぎ（±6〜9%）
     world.candleFlames.forEach((fl, idx) => {
-      fl.scale.set(
-        0.70 + Math.sin(s.time * 13 + idx * 2) * 0.08,
-        1.60 + Math.cos(s.time * 17 + idx) * 0.16,
-        0.70
-      );
+      const sx = 0.94 + Math.sin(s.time * 13.5 + idx * 2.1) * 0.08;
+      const sy = 1.00 + Math.cos(s.time * 17.2 + idx * 1.4) * 0.11;
+      fl.scale.set(sx, sy, sx);
+      fl.rotation.z = Math.sin(s.time * 9.4 + idx * 2.7) * 0.07;
     });
+    if (world.altarWarmBounce) {
+      const flicker = 1.0 + Math.sin(s.time * 11.3) * 0.048 + Math.cos(s.time * 17.7) * 0.036;
+      world.altarWarmBounce.light.intensity = world.altarWarmBounce.baseIntensity * flicker;
+    }
+    if (world.chochinLights) {
+      for (let i = 0; i < world.chochinLights.length; i++) {
+        const cl = world.chochinLights[i];
+        const wv = 1.0 + Math.sin(s.time * (5.2 + i * 0.85) + i * 1.7) * 0.068;
+        cl.light.intensity = cl.baseIntensity * wv;
+      }
+    }
     world.chochins.forEach((ch, idx) => {
-      ch.rotation.z = Math.sin(s.time * 1.3 + idx * 1.4) * 0.035;
+      ch.rotation.z = Math.sin(s.time * 1.3 + idx * 1.4) * 0.028;
     });
   }
 
@@ -743,7 +793,6 @@
     c1.className = 'stage-connector ' + (s.stage >= 2 ? 'done' : '');
     c2.className = 'stage-connector ' + (s.stage >= 3 ? 'done' : '');
 
-    // 煙だま12粒インジケータ
     const pips = document.getElementById('smoke-dots').children;
     for (let i = 0; i < pips.length; i++) {
       if (i < s.smokeCount) {
@@ -753,7 +802,6 @@
       }
     }
 
-    // 足元のぐらぐら波紋SVG（3重リングの表示・スケール変化）
     const r1 = document.getElementById('hud-ring-1');
     const r2 = document.getElementById('hud-ring-2');
     const r3 = document.getElementById('hud-ring-3');
@@ -810,57 +858,95 @@
 
 ================================================================================
 【全マテリアル・使用テクスチャマップ対応表（Material-Map Correspondence Table）】
-※ js/materials.js で生成される全50マテリアルの対応表（未記載の主要マテリアルなし）
+※ js/materials.js で生成される全88マテリアルの対応表（未記載の主要マテリアルなし）
 --------------------------------------------------------------------------------
-1.  tatamiSurfaceInstanced    : map=tatami(1024), bumpMap=tatami(1024), roughnessMap=tatami(1024)
-2.  tatamiBeriInstanced       : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-3.  templePillarInstanced     : map=wood(1024), bumpMap=wood(1024), roughnessMap=wood(1024)
-4.  hallWoodFloor             : map=wood(1024), bumpMap=wood(1024), roughnessMap=wood(1024)
-5.  darkLacquerWood           : map=wood(1024), bumpMap=wood(1024), roughnessMap=wood(1024)
-6.  warmHinokiWood            : map=wood(1024), bumpMap=wood(1024), roughnessMap=wood(1024)
-7.  plasterWall               : map=plaster(512), bumpMap=plaster(512), roughnessMap=plaster(512)
-8.  shojiWashi                : map=washi(512), bumpMap=washi(512), roughnessMap=washi(512), emissiveMap=washi(512)
-9.  redMosenCarpet            : map=mosen(1024), bumpMap=mosen(1024), roughnessMap=mosen(1024)
-10. zabutonIndigoInstanced    : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-11. zabutonPlumInstanced      : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-12. zabutonMatchaInstanced    : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-13. zabutonHeroGold           : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-14. zabutonCeremonialPurple   : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-15. gildedBrass               : map=gold(512), bumpMap=gold(512), roughnessMap=gold(512)
-16. lotusPetalGoldInstanced   : map=gold(512), bumpMap=gold(512), roughnessMap=gold(512)
-17. celadonCeramic            : map=ceramic(512), bumpMap=ceramic(512), roughnessMap=ceramic(512)
-18. bronzeCenserCeramic       : map=ceramic(512), bumpMap=ceramic(512), roughnessMap=ceramic(512)
-19. incenseAshBed             : map=plaster(512), bumpMap=plaster(512), roughnessMap=plaster(512)
-20. warmCreamCeramic          : map=ceramic(512), bumpMap=ceramic(512), roughnessMap=ceramic(512)
-21. chochinWashi              : map=washi(512), bumpMap=washi(512), roughnessMap=washi(512), emissiveMap=washi(512)
-22. bambooBasket              : map=bamboo(512), bumpMap=bamboo(512), roughnessMap=bamboo(512)
-23. juzuPouchSilk             : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-24. blossomFlowerInstanced    : map=doll(512), bumpMap=doll(512), roughnessMap=doll(512)
-25. leafGreen                 : map=tatami(1024), bumpMap=tatami(1024), roughnessMap=tatami(1024)
-26. characterSkin             : map=doll(512), bumpMap=doll(512), roughnessMap=doll(512)
-27. cheekBlush                : map=doll(512), roughnessMap=doll(512)
-28. characterHairDark         : map=wood(1024), bumpMap=wood(1024), roughnessMap=wood(1024)
-29. characterHairSilver       : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-30. heroKimonoCoral           : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-31. heroHakamaTeal            : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-32. whiteTabiSocks            : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-33. monkRobeSaffron           : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-34. monkKesaBrocade           : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-35. attendeeGarmentNavy       : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-36. attendeeGarmentOlive      : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-37. attendeeGarmentPlum       : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-38. attendeeGarmentAmber      : map=brocade(512), bumpMap=brocade(512), roughnessMap=brocade(512)
-39. incenseStickGreen         : map=tatami(1024), bumpMap=tatami(1024), roughnessMap=tatami(1024)
-40. incenseEmberTip           : map=doll(512), roughnessMap=doll(512), emissive=#ff5514
-41. candleFlame               : map=washi(512), roughnessMap=washi(512), emissive=#ffa826
-42. smokeCloudWhite           : map=doll(512), bumpMap=doll(512), roughnessMap=doll(512)
-43. smokeCloudGold            : map=doll(512), bumpMap=doll(512), roughnessMap=doll(512)
-44. smokeCloudPink            : map=doll(512), bumpMap=doll(512), roughnessMap=doll(512)
-45. wobbleRippleYellow        : map=washi(512), roughnessMap=washi(512), emissive=#ffbe1e
-46. wobbleRippleCyan          : map=washi(512), roughnessMap=washi(512), emissive=#2ec8f5
-47. orinSoundWaveGold         : map=gold(512), roughnessMap=gold(512), emissive=#ffc640
-48. contactAOInstanced        : map=contactAO(512 radial alpha)
-49. contactAOSingle           : map=contactAO(512 radial alpha)
-50. skyGradientDome           : vertexColors(3段空色グラデーション)
+1.  tatamiSurfaceInstanced      : map/normalMap/roughnessMap = tatami(1024)
+2.  tatamiBeriInstanced         : map/normalMap/roughnessMap = tatamiBeri(512)
+3.  templePillarInstanced       : map/normalMap/roughnessMap = pillarWood(1024)
+4.  pillarPlinthInstanced       : map/normalMap/roughnessMap = stoneGranite(512)
+5.  pillarCollarBrassInstanced  : map/normalMap/roughnessMap = hammeredBrass(512)
+6.  cofferedCeilingInstanced    : map/normalMap/roughnessMap = pillarWood(1024)
+7.  shojiFrameInstanced         : map/normalMap/roughnessMap = pillarWood(1024)
+8.  zabutonIndigoInstanced      : map/normalMap/roughnessMap = kinranBrocade(512)
+9.  zabutonPlumInstanced        : map/normalMap/roughnessMap = kinranBrocade(512)
+10. zabutonMatchaInstanced      : map/normalMap/roughnessMap = kinranBrocade(512)
+11. lotusPetalGoldInstanced     : map/normalMap/roughnessMap = hammeredBrass(512)
+12. buddhaRahotsuInstanced      : map/normalMap/roughnessMap = goldLeaf(512)
+13. blossomFlowerInstanced      : map/normalMap/roughnessMap = doll(512) + instanceColor
+14. sakakiLeafInstanced         : map/normalMap/roughnessMap = tatami(1024)
+15. gardenStoneInstanced        : map/normalMap/roughnessMap = stoneGranite(512)
+16. gardenTrunkInstanced        : map/normalMap/roughnessMap = pillarWood(1024)
+17. gardenFoliageInstanced      : map/normalMap/roughnessMap = mosen(1024) + instanceColor
+18. gardenBambooInstanced       : map/normalMap/roughnessMap = pillarWood(1024)
+19. contactAOInstanced          : map = contactAO(512 MultiplyBlending)
+20. hallWoodFloor               : map/normalMap/roughnessMap = woodFloor(1024) + clearcoat
+21. kamachiWood                 : map/normalMap/roughnessMap = pillarWood(1024) + clearcoat
+22. darkLacquerWood             : map/normalMap/roughnessMap = urushiLacquer(512) + clearcoat
+23. vermilionLacquerWood        : map/normalMap/roughnessMap = urushiLacquer(512) + clearcoat
+24. warmHinokiWood              : map/normalMap/roughnessMap = pillarWood(1024)
+25. ceilingDarkCedar            : map/normalMap/roughnessMap = pillarWood(1024)
+26. plasterWall                 : map/normalMap/roughnessMap = plaster(512)
+27. goldByobuLeaf               : map/normalMap/roughnessMap = goldLeaf(512)
+28. tsuijiRoofTile              : map/normalMap/roughnessMap = stoneGranite(512)
+29. shojiWashi                  : map/normalMap/roughnessMap/emissiveMap = shojiWashi(512)
+30. chochinWashiFront           : map/normalMap/roughnessMap/emissiveMap = chochinWashi(512)
+31. chochinWashiMid             : map/normalMap/roughnessMap/emissiveMap = chochinWashi(512)
+32. redMosenCarpet              : map/normalMap/roughnessMap = mosen(1024)
+33. curtainPurpleSilk           : map/normalMap/roughnessMap = kinranBrocade(512)
+34. uchishikiGoldBrocade        : map/normalMap/roughnessMap = kinranBrocade(512)
+35. zabutonHeroGold             : map/normalMap/roughnessMap = kinranBrocade(512)
+36. zabutonCeremonialPurple     : map/normalMap/roughnessMap = kinranBrocade(512)
+37. buddhaGoldLeaf              : map/normalMap/roughnessMap = goldLeaf(512)
+38. gildedBrass                 : map/normalMap/roughnessMap = hammeredBrass(512)
+39. orinBrassPolished           : map/normalMap/roughnessMap = goldLeaf(512)
+40. bronzeCenserMetal           : map/normalMap/roughnessMap = bronzePatina(512)
+41. celadonCeramic              : map/normalMap/roughnessMap = ceramic(512) + clearcoat
+42. warmCreamCeramic            : map/normalMap/roughnessMap = ceramic(512) + clearcoat
+43. incenseAshBed               : map/normalMap/roughnessMap = plaster(512)
+44. bambooBasket                : map/normalMap/roughnessMap = bamboo(512)
+45. juzuPouchSilk               : map/normalMap/roughnessMap = kinranBrocade(512)
+46. mikanOrange                 : map/normalMap/roughnessMap = doll(512)
+47. leafGreen                   : map/normalMap/roughnessMap = tatami(1024)
+48. gardenGravelGround          : map/normalMap/roughnessMap = stoneGranite(512)
+49. gardenMossGround            : map/normalMap/roughnessMap = mosen(1024)
+50. characterSkin               : map/normalMap/roughnessMap = doll(512)
+51. monkHeadSkin                : map/normalMap/roughnessMap = doll(512)
+52. cheekBlush                  : map/roughnessMap = doll(512)
+53. whiteHaneriSilk             : map/normalMap/roughnessMap = kimonoCrepe(512)
+54. whiteTabiSocks              : map/normalMap/roughnessMap = kimonoCrepe(512)
+55. characterHairDark           : map/normalMap/roughnessMap = pillarWood(1024)
+56. characterHairChestnut       : map/normalMap/roughnessMap = pillarWood(1024)
+57. characterHairSaltPepper     : map/normalMap/roughnessMap = tsumugiWeave(512)
+58. characterHairSilver         : map/normalMap/roughnessMap = tsumugiWeave(512)
+59. heroKimonoCoral             : map/normalMap/roughnessMap = kimonoCrepe(512)
+60. heroHakamaTeal              : map/normalMap/roughnessMap = tsumugiWeave(512)
+61. monkRobeSaffron             : map/normalMap/roughnessMap = kimonoCrepe(512)
+62. monkKesaBrocade             : map/normalMap/roughnessMap = kinranBrocade(512)
+63. attendeeKimonoIndigo        : map/normalMap/roughnessMap = kimonoCrepe(512)
+64. attendeeKimonoKempo         : map/normalMap/roughnessMap = tsumugiWeave(512)
+65. attendeeKimonoSuou          : map/normalMap/roughnessMap = kimonoCrepe(512)
+66. attendeeKimonoOitake        : map/normalMap/roughnessMap = kimonoCrepe(512)
+67. attendeeKimonoTekkon        : map/normalMap/roughnessMap = tsumugiWeave(512)
+68. attendeeKimonoPurple        : map/normalMap/roughnessMap = kimonoCrepe(512)
+69. attendeeKimonoKogecha       : map/normalMap/roughnessMap = tsumugiWeave(512)
+70. attendeeKimonoRikyu         : map/normalMap/roughnessMap = tsumugiWeave(512)
+71. accentMustardBrocade        : map/normalMap/roughnessMap = kinranBrocade(512)
+72. accentMadderRed             : map/normalMap/roughnessMap = kinranBrocade(512)
+73. accentAsagiTeal             : map/normalMap/roughnessMap = kinranBrocade(512)
+74. accentSilverGrey            : map/normalMap/roughnessMap = tsumugiWeave(512)
+75. accentMatchaBrocade         : map/normalMap/roughnessMap = kinranBrocade(512)
+76. accentBlackMontsuki         : map/normalMap/roughnessMap = kimonoCrepe(512)
+77. incenseStickGreen           : map/normalMap/roughnessMap = tatami(1024)
+78. incenseEmberTip             : map/roughnessMap = doll(512) + emissive(#ff5514)
+79. candleFlameCore             : map/roughnessMap = shojiWashi(512) + emissive(#ffe885)
+80. candleFlame                 : map/roughnessMap = shojiWashi(512) + emissive(#ff941a)
+81. smokeCloudWhite             : map/normalMap/roughnessMap = doll(512)
+82. smokeCloudGold              : map/normalMap/roughnessMap = doll(512)
+83. smokeCloudPink              : map/normalMap/roughnessMap = doll(512)
+84. wobbleRippleYellow          : map/roughnessMap = shojiWashi(512) + emissive(#ffbe1e)
+85. wobbleRippleCyan            : map/roughnessMap = shojiWashi(512) + emissive(#2ec8f5)
+86. orinSoundWaveGold           : map/roughnessMap = goldLeaf(512) + emissive(#ffc640)
+87. contactAOSingle             : map = contactAO(512 MultiplyBlending)
+88. skyGradientDome             : vertexColors(夕暮れ4段空色グラデーション)
 ================================================================================
 */
